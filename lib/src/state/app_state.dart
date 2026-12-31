@@ -235,21 +235,82 @@ class AppStateNotifier extends Notifier<AppState> {
 
   // ---- Events ----
 
-  void updateEventGuestCount(String eventId, int guests) {
-    final clamped = guests.clamp(1, 50);
+  String addEvent({
+    required String name,
+    required DateTime serveAt,
+    int? guestCount,
+    Appetite? appetite,
+    String? notes,
+  }) {
+    final id = _uuid.v4();
+    final event = CookingEvent(
+      id: id,
+      name: name.trim(),
+      serveAt: serveAt,
+      guestCount: (guestCount ?? state.settings.householdSize).clamp(1, 50),
+      appetite: appetite ?? state.settings.defaultAppetite,
+      notes: notes?.trim().isEmpty ?? true ? null : notes!.trim(),
+    );
+    state = state.copyWith(events: [event, ...state.events]);
+    return id;
+  }
+
+  /// Reuses an existing (usually past) event's menu, guest count, and appetite
+  /// as a new upcoming event.
+  String duplicateEvent(String eventId) {
+    final orig = state.events.where((e) => e.id == eventId).firstOrNull;
+    if (orig == null) return '';
+    final now = DateTime.now();
+    final nextDate = DateTime(
+      now.year,
+      now.month,
+      now.day + 7,
+      orig.serveAt.hour,
+      orig.serveAt.minute,
+    );
+    final id = _uuid.v4();
+    final copy = CookingEvent(
+      id: id,
+      name: '${orig.name} (Again)',
+      serveAt: nextDate,
+      guestCount: orig.guestCount,
+      appetite: orig.appetite,
+      notes: orig.postEventNotes != null
+          ? 'Note from last time: ${orig.postEventNotes}'
+          : orig.notes,
+      diets: orig.diets,
+      dishes: [
+        for (var i = 0; i < orig.dishes.length; i++)
+          EventDish(
+            id: _uuid.v4(),
+            dishId: orig.dishes[i].dishId,
+            course: orig.dishes[i].course,
+            servingsOverride: orig.dishes[i].servingsOverride,
+            isLocked: orig.dishes[i].isLocked,
+            sortOrder: i,
+          ),
+      ],
+    );
+    state = state.copyWith(events: [copy, ...state.events]);
+    return id;
+  }
+
+  void deleteEvent(String eventId) {
+    state = state.copyWith(
+      events: state.events.where((e) => e.id != eventId).toList(),
+    );
+  }
+
+  void updateEventPostNotes(String eventId, String notes) {
+    final trimmed = notes.trim();
     state = state.copyWith(
       events: state.events
           .map(
             (e) => e.id == eventId
-                ? CookingEvent(
-                    id: e.id,
-                    name: e.name,
-                    serveAt: e.serveAt,
-                    guestCount: clamped,
-                    appetite: e.appetite,
-                    notes: e.notes,
-                    dishes: e.dishes,
-                    diets: e.diets,
+                ? _copyEvent(
+                    e,
+                    postEventNotes: trimmed.isEmpty ? null : trimmed,
+                    clearPostNotes: trimmed.isEmpty,
                   )
                 : e,
           )
@@ -257,23 +318,19 @@ class AppStateNotifier extends Notifier<AppState> {
     );
   }
 
+  void updateEventGuestCount(String eventId, int guests) {
+    final clamped = guests.clamp(1, 50);
+    state = state.copyWith(
+      events: state.events
+          .map((e) => e.id == eventId ? _copyEvent(e, guestCount: clamped) : e)
+          .toList(),
+    );
+  }
+
   void updateEventAppetite(String eventId, Appetite appetite) {
     state = state.copyWith(
       events: state.events
-          .map(
-            (e) => e.id == eventId
-                ? CookingEvent(
-                    id: e.id,
-                    name: e.name,
-                    serveAt: e.serveAt,
-                    guestCount: e.guestCount,
-                    appetite: appetite,
-                    notes: e.notes,
-                    dishes: e.dishes,
-                    diets: e.diets,
-                  )
-                : e,
-          )
+          .map((e) => e.id == eventId ? _copyEvent(e, appetite: appetite) : e)
           .toList(),
     );
   }
@@ -286,14 +343,8 @@ class AppStateNotifier extends Notifier<AppState> {
     state = state.copyWith(
       events: state.events.map((e) {
         if (e.id != eventId) return e;
-        return CookingEvent(
-          id: e.id,
-          name: e.name,
-          serveAt: e.serveAt,
-          guestCount: e.guestCount,
-          appetite: e.appetite,
-          notes: e.notes,
-          diets: e.diets,
+        return _copyEvent(
+          e,
           dishes: e.dishes.map((ed) {
             if (ed.id != eventDishId) return ed;
             if (servings == null) {
@@ -321,19 +372,45 @@ class AppStateNotifier extends Notifier<AppState> {
           course: dish.defaultCourse,
           sortOrder: e.dishes.length,
         );
-        return CookingEvent(
-          id: e.id,
-          name: e.name,
-          serveAt: e.serveAt,
-          guestCount: e.guestCount,
-          appetite: e.appetite,
-          notes: e.notes,
-          diets: e.diets,
-          dishes: [...e.dishes, next],
+        return _copyEvent(e, dishes: [...e.dishes, next]);
+      }).toList(),
+    );
+  }
+
+  void removeDishFromEvent(String eventId, String eventDishId) {
+    state = state.copyWith(
+      events: state.events.map((e) {
+        if (e.id != eventId) return e;
+        return _copyEvent(
+          e,
+          dishes: e.dishes.where((ed) => ed.id != eventDishId).toList(),
         );
       }).toList(),
     );
   }
+
+  static CookingEvent _copyEvent(
+    CookingEvent e, {
+    int? guestCount,
+    Appetite? appetite,
+    List<EventDish>? dishes,
+    String? postEventNotes,
+    bool clearPostNotes = false,
+  }) => CookingEvent(
+    id: e.id,
+    name: e.name,
+    serveAt: e.serveAt,
+    guestCount: guestCount ?? e.guestCount,
+    appetite: appetite ?? e.appetite,
+    notes: e.notes,
+    isTemplate: e.isTemplate,
+    dishes: dishes ?? e.dishes,
+    diets: e.diets,
+    postEventNotes: clearPostNotes
+        ? null
+        : (postEventNotes ?? e.postEventNotes),
+    postEventPhotos: e.postEventPhotos,
+  );
 
   // ---- Shopping List ----
 
@@ -354,7 +431,9 @@ class AppStateNotifier extends Notifier<AppState> {
     }
 
     if (includeEvents) {
-      for (final ev in state.events) {
+      final now = DateTime.now();
+      final upcomingEvents = state.events.where((ev) => !ev.serveAt.isBefore(now));
+      for (final ev in upcomingEvents) {
         final portions = PortionEngine.calculateEventPortions(
           people: ev.guestCount,
           appetite: ev.appetite,
@@ -788,13 +867,45 @@ class AppStateNotifier extends Notifier<AppState> {
       now: now,
     );
 
+    final pastEvent1 = CookingEvent(
+      id: 'ev_past_1',
+      name: 'Family Holiday Dinner',
+      serveAt: DateTime(now.year, now.month, now.day - 21, 18, 0),
+      guestCount: 8,
+      appetite: Appetite.hearty,
+      notes: 'Cooked braised pork belly the afternoon before.',
+      postEventNotes:
+          'Braised pork belly was a huge hit! Make 1.5x rice next time.',
+      dishes: const [
+        EventDish(id: 'pe1', dishId: 'd_braised_pork', course: Course.main),
+        EventDish(id: 'pe2', dishId: 'd_mapo', course: Course.main),
+        EventDish(id: 'pe3', dishId: 'd_bok_choy', course: Course.side),
+        EventDish(id: 'pe4', dishId: 'd_tomato_egg', course: Course.soup),
+        EventDish(id: 'pe5', dishId: 'd_rice', course: Course.staple),
+      ],
+    );
+
+    final pastEvent2 = CookingEvent(
+      id: 'ev_past_2',
+      name: 'Sunday Friends Lunch',
+      serveAt: DateTime(now.year, now.month, now.day - 45, 12, 30),
+      guestCount: 5,
+      appetite: Appetite.normal,
+      postEventNotes: 'Quick menu—everything was ready together in 45 min.',
+      dishes: const [
+        EventDish(id: 'pe6', dishId: 'd_mapo', course: Course.main),
+        EventDish(id: 'pe7', dishId: 'd_bok_choy', course: Course.side),
+        EventDish(id: 'pe8', dishId: 'd_rice', course: Course.staple),
+      ],
+    );
+
     return AppState(
       settings: const UserSettings(userId: 'local-user'),
       ingredients: ingredients,
       categories: categories,
       dishes: dishes,
       planEntries: planEntries,
-      events: [event],
+      events: [event, pastEvent1, pastEvent2],
       cookLogs: [
         CookLog(
           id: 'cl1',

@@ -29,7 +29,14 @@ void main() {
     expect(find.text('Scheduled Meals'), findsOneWidget);
     await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();
+    expect(find.text('New Event'), findsOneWidget);
+    expect(find.text('Upcoming Events'), findsOneWidget);
     expect(find.text('Weekend Dinner Party'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.text('Past Events (History)'),
+      250,
+    );
+    expect(find.text('Past Events (History)'), findsOneWidget);
 
     // Switch to Shopping tab.
     await tester.tap(find.text('Shopping'));
@@ -41,6 +48,6 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Household size'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
+    expect(find.text('3'), findsNWidgets(2)); // household size + 3 hosted events
   });
 }
