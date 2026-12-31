@@ -1,0 +1,428 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../domain/unit_engine.dart';
+import '../models/enums.dart';
+import '../models/models.dart';
+import '../state/app_state.dart';
+
+class DishDetailScreen extends ConsumerStatefulWidget {
+  const DishDetailScreen({super.key, required this.dishId});
+
+  final String dishId;
+
+  @override
+  ConsumerState<DishDetailScreen> createState() => _DishDetailScreenState();
+}
+
+class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
+  int? _servings;
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(appStateProvider);
+    final dish = state.dishesById[widget.dishId];
+    if (dish == null) {
+      return Scaffold(
+        appBar: AppBar(),
+        body: const Center(child: Text('Dish not found.')),
+      );
+    }
+
+    final currentServings = _servings ?? dish.servings;
+    final scale = dish.servings > 0 ? currentServings / dish.servings : 1.0;
+    final notifier = ref.read(appStateProvider.notifier);
+    final theme = Theme.of(context);
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text(dish.name),
+        actions: [
+          IconButton(
+            icon: Icon(
+              dish.isFavorite ? Icons.favorite : Icons.favorite_border,
+              color: dish.isFavorite ? theme.colorScheme.error : null,
+            ),
+            onPressed: () => notifier.toggleFavorite(dish.id),
+          ),
+          PopupMenuButton<String>(
+            onSelected: (value) {
+              if (value == 'plan') {
+                notifier.addToPlan(dish.id);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(content: Text('Added "${dish.name}" to To Cook.')),
+                );
+              } else if (value == 'duplicate') {
+                notifier.duplicateDish(dish.id);
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(content: Text('Dish duplicated.')),
+                );
+              } else if (value == 'delete') {
+                notifier.deleteDish(dish.id);
+                Navigator.of(context).pop();
+              }
+            },
+            itemBuilder: (_) => const [
+              PopupMenuItem(value: 'plan', child: Text('Add to To Cook')),
+              PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
+              PopupMenuItem(value: 'delete', child: Text('Delete')),
+            ],
+          ),
+        ],
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          // Header summary card
+          Card(
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      Chip(
+                        avatar: const Icon(Icons.restaurant_menu, size: 16),
+                        label: Text(dish.defaultCourse.label),
+                      ),
+                      if (dish.totalMinutes != null)
+                        Chip(
+                          avatar: const Icon(Icons.schedule, size: 16),
+                          label: Text('${dish.totalMinutes} min'),
+                        ),
+                      for (final tag in dish.tags) Chip(label: Text('#$tag')),
+                    ],
+                  ),
+                  if (dish.notes != null && dish.notes!.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(dish.notes!, style: theme.textTheme.bodyMedium),
+                  ],
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          // Servings stepper
+          Row(
+            children: [
+              Text('Ingredients', style: theme.textTheme.titleMedium),
+              const Spacer(),
+              IconButton(
+                onPressed: currentServings > 1
+                    ? () => setState(() => _servings = currentServings - 1)
+                    : null,
+                icon: const Icon(Icons.remove_circle_outline),
+              ),
+              Text(
+                '$currentServings servings',
+                style: theme.textTheme.titleSmall,
+              ),
+              IconButton(
+                onPressed: () =>
+                    setState(() => _servings = currentServings + 1),
+                icon: const Icon(Icons.add_circle_outline),
+              ),
+            ],
+          ),
+          if (dish.ingredients.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 12),
+              child: Text('No ingredients added yet (draft dish).'),
+            )
+          else
+            Card(
+              child: Column(
+                children: [
+                  for (final ing in dish.ingredients)
+                    ListTile(
+                      dense: true,
+                      title: Text(ing.name),
+                      subtitle: ing.note != null ? Text(ing.note!) : null,
+                      trailing: Text(
+                        _formatIngredientQty(ing, scale),
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 16),
+
+          // Steps
+          Text('Steps', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          if (dish.steps.isEmpty)
+            const Text('No steps recorded yet.')
+          else
+            Card(
+              child: Column(
+                children: [
+                  for (final step in dish.steps)
+                    ListTile(
+                      leading: CircleAvatar(
+                        radius: 14,
+                        child: Text(
+                          '${step.order}',
+                          style: const TextStyle(fontSize: 12),
+                        ),
+                      ),
+                      title: Text(step.text),
+                    ),
+                ],
+              ),
+            ),
+          const SizedBox(height: 24),
+
+          FilledButton.icon(
+            onPressed: () {
+              notifier.addToPlan(dish.id);
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(content: Text('Added "${dish.name}" to To Cook.')),
+              );
+            },
+            icon: const Icon(Icons.playlist_add),
+            label: const Text('Add to To Cook'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  String _formatIngredientQty(DishIngredient ing, double scale) {
+    if (ing.quantity == null) return 'to taste';
+    final rounded = UnitEngine.roundForCooking(ing.quantity! * scale, ing.unit);
+    final numStr = UnitEngine.formatQuantity(rounded, unit: ing.unit);
+    final unit = UnitEngine.normalizeUnit(ing.unit);
+    return unit == null ? numStr : '$numStr $unit';
+  }
+}
+
+/// Quick-add modal for recording a dish in under 60 seconds.
+class AddDishSheet extends ConsumerStatefulWidget {
+  const AddDishSheet({super.key});
+
+  @override
+  ConsumerState<AddDishSheet> createState() => _AddDishSheetState();
+}
+
+class _AddDishSheetState extends ConsumerState<AddDishSheet> {
+  final _nameCtrl = TextEditingController();
+  final _notesCtrl = TextEditingController();
+  final _tagsCtrl = TextEditingController();
+  final _ingredientsCtrl = TextEditingController();
+  final _stepsCtrl = TextEditingController();
+  int _servings = 3;
+  Course _course = Course.main;
+
+  @override
+  void initState() {
+    super.initState();
+    _servings = ref.read(appStateProvider).settings.householdSize;
+  }
+
+  @override
+  void dispose() {
+    _nameCtrl.dispose();
+    _notesCtrl.dispose();
+    _tagsCtrl.dispose();
+    _ingredientsCtrl.dispose();
+    _stepsCtrl.dispose();
+    super.dispose();
+  }
+
+  void _save() {
+    final name = _nameCtrl.text.trim();
+    if (name.isEmpty) return;
+
+    final tags = _tagsCtrl.text
+        .split(',')
+        .map((s) => s.trim())
+        .where((s) => s.isNotEmpty)
+        .toList();
+
+    final ingredients = _ingredientsCtrl.text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList()
+        .asMap()
+        .entries
+        .map((e) => _parseIngredientLine(e.key, e.value))
+        .toList();
+
+    final steps = _stepsCtrl.text
+        .split('\n')
+        .map((l) => l.trim())
+        .where((l) => l.isNotEmpty)
+        .toList()
+        .asMap()
+        .entries
+        .map((e) => RecipeStep(id: 's_${e.key}', order: e.key + 1, text: e.value))
+        .toList();
+
+    ref.read(appStateProvider.notifier).addDish(
+      name: name,
+      servings: _servings,
+      defaultCourse: _course,
+      notes: _notesCtrl.text,
+      tags: tags,
+      ingredients: ingredients,
+      steps: steps,
+    );
+    Navigator.of(context).pop();
+  }
+
+  DishIngredient _parseIngredientLine(int index, String line) {
+    final parts = line.split(RegExp(r'\s+'));
+    if (parts.length >= 3) {
+      final qty = UnitEngine.parseQuantity(parts[0]);
+      if (qty != null) {
+        return DishIngredient(
+          id: 'i_$index',
+          ingredientId: '',
+          name: parts.sublist(2).join(' '),
+          quantity: qty,
+          unit: parts[1],
+          sortOrder: index,
+        );
+      }
+    }
+    if (parts.length >= 2) {
+      final qty = UnitEngine.parseQuantity(parts[0]);
+      if (qty != null) {
+        return DishIngredient(
+          id: 'i_$index',
+          ingredientId: '',
+          name: parts.sublist(1).join(' '),
+          quantity: qty,
+          unit: 'pcs',
+          sortOrder: index,
+        );
+      }
+    }
+    return DishIngredient(
+      id: 'i_$index',
+      ingredientId: '',
+      name: line,
+      sortOrder: index,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        16,
+        16,
+        16 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              'Quick Add Dish',
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _nameCtrl,
+              autofocus: true,
+              decoration: const InputDecoration(
+                labelText: 'Dish name (required)',
+                hintText: 'e.g., 番茄炒蛋 or Garlic Noodles',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: DropdownButtonFormField<Course>(
+                    initialValue: _course,
+                    decoration: const InputDecoration(
+                      labelText: 'Course',
+                      border: OutlineInputBorder(),
+                    ),
+                    items: [
+                      for (final c in Course.values)
+                        DropdownMenuItem(value: c, child: Text(c.label)),
+                    ],
+                    onChanged: (v) {
+                      if (v != null) setState(() => _course = v);
+                    },
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Row(
+                  children: [
+                    IconButton(
+                      onPressed: _servings > 1
+                          ? () => setState(() => _servings--)
+                          : null,
+                      icon: const Icon(Icons.remove_circle_outline),
+                    ),
+                    Text('$_servings srv'),
+                    IconButton(
+                      onPressed: () => setState(() => _servings++),
+                      icon: const Icon(Icons.add_circle_outline),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _ingredientsCtrl,
+              maxLines: 3,
+              decoration: const InputDecoration(
+                labelText: 'Ingredients (optional, one per line)',
+                hintText: '400 g Tofu\n2 tbsp Soy Sauce\nSalt',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _stepsCtrl,
+              maxLines: 2,
+              decoration: const InputDecoration(
+                labelText: 'Steps (optional, one per line)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _tagsCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Tags (comma separated)',
+                hintText: 'quick, spicy, vegetarian',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 12),
+            TextField(
+              controller: _notesCtrl,
+              decoration: const InputDecoration(
+                labelText: 'Notes (optional)',
+                border: OutlineInputBorder(),
+              ),
+            ),
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _save,
+              child: const Text('Save Dish'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
