@@ -14,8 +14,34 @@ class RecipesScreen extends ConsumerStatefulWidget {
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
 }
 
+enum _RecipeViewMode {
+  largeCards(
+    nextTooltip: 'Switch to 2-column grid',
+    nextIcon: Icons.grid_view_outlined,
+  ),
+  twoColumnGrid(
+    nextTooltip: 'Switch to list view',
+    nextIcon: Icons.view_list_outlined,
+  ),
+  list(
+    nextTooltip: 'Switch to large cards',
+    nextIcon: Icons.view_agenda_outlined,
+  );
+
+  const _RecipeViewMode({
+    required this.nextTooltip,
+    required this.nextIcon,
+  });
+
+  final String nextTooltip;
+  final IconData nextIcon;
+
+  _RecipeViewMode get next =>
+      _RecipeViewMode.values[(index + 1) % _RecipeViewMode.values.length];
+}
+
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
-  bool _showCards = true;
+  _RecipeViewMode _viewMode = _RecipeViewMode.largeCards;
 
   @override
   Widget build(BuildContext context) {
@@ -73,13 +99,10 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               ),
               const SizedBox(width: 8),
               IconButton.filledTonal(
-                tooltip: _showCards ? 'Switch to list view' : 'Switch to card view',
-                onPressed: () => setState(() => _showCards = !_showCards),
-                icon: Icon(
-                  _showCards
-                      ? Icons.view_list_outlined
-                      : Icons.view_agenda_outlined,
-                ),
+                tooltip: _viewMode.nextTooltip,
+                onPressed: () =>
+                    setState(() => _viewMode = _viewMode.next),
+                icon: Icon(_viewMode.nextIcon),
               ),
             ],
           ),
@@ -129,25 +152,54 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               ? const Center(
                   child: Text('No matching dishes. Tap + to record one!'),
                 )
-              : ListView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                  itemCount: dishes.length,
-                  itemBuilder: (context, index) {
-                    final dish = dishes[index];
-                    if (!_showCards) {
+              : switch (_viewMode) {
+                  _RecipeViewMode.largeCards => ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    itemCount: dishes.length,
+                    itemBuilder: (context, index) {
+                      final dish = dishes[index];
+                      return _DishPhotoCard(
+                        dish: dish,
+                        onTap: () => _openDetail(context, dish.id),
+                        onToggleFavorite: () =>
+                            notifier.toggleFavorite(dish.id),
+                      );
+                    },
+                  ),
+                  _RecipeViewMode.twoColumnGrid => GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    gridDelegate:
+                        const SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: 2,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
+                          mainAxisExtent: 232,
+                        ),
+                    itemCount: dishes.length,
+                    itemBuilder: (context, index) {
+                      final dish = dishes[index];
+                      return _DishGridCard(
+                        dish: dish,
+                        onTap: () => _openDetail(context, dish.id),
+                        onToggleFavorite: () =>
+                            notifier.toggleFavorite(dish.id),
+                      );
+                    },
+                  ),
+                  _RecipeViewMode.list => ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    itemCount: dishes.length,
+                    itemBuilder: (context, index) {
+                      final dish = dishes[index];
                       return _CompactDishTile(
                         dish: dish,
                         onTap: () => _openDetail(context, dish.id),
-                        onToggleFavorite: () => notifier.toggleFavorite(dish.id),
+                        onToggleFavorite: () =>
+                            notifier.toggleFavorite(dish.id),
                       );
-                    }
-                    return _DishPhotoCard(
-                      dish: dish,
-                      onTap: () => _openDetail(context, dish.id),
-                      onToggleFavorite: () => notifier.toggleFavorite(dish.id),
-                    );
-                  },
-                ),
+                    },
+                  ),
+                },
         ),
       ],
     );
@@ -319,6 +371,125 @@ class _DishPhotoCard extends StatelessWidget {
                     ),
                   ],
                 ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _DishGridCard extends StatelessWidget {
+  const _DishGridCard({
+    required this.dish,
+    required this.onTap,
+    required this.onToggleFavorite,
+  });
+
+  final Dish dish;
+  final VoidCallback onTap;
+  final VoidCallback onToggleFavorite;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+
+    return Card(
+      margin: EdgeInsets.zero,
+      clipBehavior: Clip.antiAlias,
+      elevation: 1,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      child: InkWell(
+        onTap: onTap,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            SizedBox(
+              height: 132,
+              width: double.infinity,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DishHeroMedia(dish: dish, compact: true),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x18000000),
+                          Color(0x00000000),
+                          Color(0x55000000),
+                        ],
+                        stops: [0.0, 0.55, 1.0],
+                      ),
+                    ),
+                  ),
+                  Positioned(
+                    top: 6,
+                    right: 6,
+                    child: Material(
+                      color: Colors.black.withValues(alpha: 0.35),
+                      shape: const CircleBorder(),
+                      child: InkWell(
+                        customBorder: const CircleBorder(),
+                        onTap: onToggleFavorite,
+                        child: Padding(
+                          padding: const EdgeInsets.all(6),
+                          child: Icon(
+                            dish.isFavorite
+                                ? Icons.favorite
+                                : Icons.favorite_border,
+                            size: 18,
+                            color: dish.isFavorite
+                                ? const Color(0xFFFF6B6B)
+                                : Colors.white,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  if (dish.totalMinutes != null)
+                    Positioned(
+                      bottom: 8,
+                      left: 8,
+                      child: _OverlayPill(
+                        icon: Icons.schedule,
+                        label: '${dish.totalMinutes}m',
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      dish.name,
+                      style: theme.textTheme.titleSmall?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    Text(
+                      [
+                        dish.defaultCourse.label,
+                        '${dish.servings} srv',
+                      ].join(' · '),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
