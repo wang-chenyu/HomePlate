@@ -5,6 +5,7 @@ import '../domain/unit_engine.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import 'recipes_screen.dart';
 
 class DishDetailScreen extends ConsumerStatefulWidget {
   const DishDetailScreen({super.key, required this.dishId});
@@ -73,6 +74,15 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
+          // Large cover photo hero
+          ClipRRect(
+            borderRadius: BorderRadius.circular(18),
+            child: AspectRatio(
+              aspectRatio: 16 / 10,
+              child: DishHeroMedia(dish: dish),
+            ),
+          ),
+          const SizedBox(height: 16),
           // Header summary card
           Card(
             child: Padding(

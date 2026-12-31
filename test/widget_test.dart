@@ -8,9 +8,16 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: HomePlateApp()));
 
-    // Recipes tab shows seeded dishes.
-    expect(find.text('麻婆豆腐 (Mapo Tofu)'), findsOneWidget);
+    // Recipes tab shows seeded large-photo dish cards.
+    expect(find.text('Tomato Egg Soup (西红柿蛋汤)'), findsOneWidget);
     expect(find.text('Add Dish'), findsOneWidget);
+
+    // Toggle to compact list view and back to card view.
+    await tester.tap(find.byTooltip('Switch to list view'));
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Switch to card view'), findsOneWidget);
+    await tester.tap(find.byTooltip('Switch to card view'));
+    await tester.pumpAndSettle();
 
     // Switch to Plan tab and open Events segment.
     await tester.tap(find.text('Plan'));
