@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/portion_engine.dart';
+import '../domain/search_index.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
+import 'recipes_screen.dart';
 
 String formatEventDateTime(DateTime dt) {
   const months = [
@@ -350,21 +352,11 @@ class EventDetailScreen extends ConsumerWidget {
     String eventId,
     AppStateNotifier notifier,
   ) {
-    showDialog<void>(
+    showModalBottomSheet<void>(
       context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('Add dish to event'),
-        children: [
-          for (final dish in state.dishes)
-            SimpleDialogOption(
-              onPressed: () {
-                notifier.addDishToEvent(eventId, dish.id);
-                Navigator.of(context).pop();
-              },
-              child: Text('${dish.name} (${dish.defaultCourse.label})'),
-            ),
-        ],
-      ),
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _EventDishPickerSheet(eventId: eventId),
     );
   }
 
@@ -398,6 +390,246 @@ class EventDetailScreen extends ConsumerWidget {
               Navigator.of(context).pop();
             },
             child: const Text('Save'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _EventDishPickerSheet extends ConsumerStatefulWidget {
+  const _EventDishPickerSheet({required this.eventId});
+
+  final String eventId;
+
+  @override
+  ConsumerState<_EventDishPickerSheet> createState() =>
+      _EventDishPickerSheetState();
+}
+
+class _EventDishPickerSheetState extends ConsumerState<_EventDishPickerSheet> {
+  String _query = '';
+  bool _favoritesOnly = false;
+  Course? _selectedCourse;
+  final Set<String> _pickedIds = {};
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(appStateProvider);
+    final notifier = ref.read(appStateProvider.notifier);
+    final event = state.events.where((e) => e.id == widget.eventId).firstOrNull;
+    final alreadyOnMenu = event?.dishes.map((d) => d.dishId).toSet() ?? {};
+
+    final matches = SearchIndex.search(
+      state.dishes,
+      DishFilter(
+        query: _query,
+        favoritesOnly: _favoritesOnly,
+        courses: _selectedCourse == null ? const {} : {_selectedCourse!},
+      ),
+      cookLogs: state.cookLogs,
+    );
+    final theme = Theme.of(context);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.8,
+      minChildSize: 0.5,
+      maxChildSize: 0.95,
+      expand: false,
+      builder: (context, scrollController) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Row(
+              children: [
+                Text('Add Dishes', style: theme.textTheme.titleLarge),
+                const Spacer(),
+                Text(
+                  '${matches.length} available',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SizedBox(
+              height: 44,
+              child: TextField(
+                onChanged: (v) => setState(() => _query = v),
+                textAlignVertical: TextAlignVertical.center,
+                decoration: InputDecoration(
+                  hintText: 'Search dishes, ingredients, tags...',
+                  prefixIcon: const Icon(Icons.search),
+                  contentPadding: EdgeInsets.zero,
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(22),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(
+            height: 40,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              children: [
+                FilterChip(
+                  label: const Text('Favorites'),
+                  selected: _favoritesOnly,
+                  onSelected: (v) => setState(() => _favoritesOnly = v),
+                ),
+                const SizedBox(width: 8),
+                for (final course in Course.values) ...[
+                  ChoiceChip(
+                    label: Text(course.label),
+                    selected: _selectedCourse == course,
+                    onSelected: (selected) => setState(
+                      () => _selectedCourse = selected ? course : null,
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                ],
+              ],
+            ),
+          ),
+          const SizedBox(height: 8),
+          const Divider(height: 1),
+          Expanded(
+            child: matches.isEmpty
+                ? const Center(child: Text('No matching dishes found.'))
+                : ListView.separated(
+                    controller: scrollController,
+                    padding: const EdgeInsets.fromLTRB(12, 8, 12, 16),
+                    itemCount: matches.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 6),
+                    itemBuilder: (context, index) {
+                      final dish = matches[index];
+                      final isPicked = _pickedIds.contains(dish.id);
+                      final onMenu = alreadyOnMenu.contains(dish.id);
+                      return Card(
+                        margin: EdgeInsets.zero,
+                        color: isPicked
+                            ? theme.colorScheme.primaryContainer
+                                  .withValues(alpha: 0.45)
+                            : null,
+                        child: ListTile(
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          onTap: () {
+                            setState(() {
+                              if (isPicked) {
+                                _pickedIds.remove(dish.id);
+                              } else {
+                                _pickedIds.add(dish.id);
+                              }
+                            });
+                          },
+                          leading: ClipRRect(
+                            borderRadius: BorderRadius.circular(10),
+                            child: SizedBox(
+                              width: 56,
+                              height: 56,
+                              child: DishHeroMedia(dish: dish, compact: true),
+                            ),
+                          ),
+                          title: Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  dish.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                              if (onMenu)
+                                Container(
+                                  margin: const EdgeInsets.only(left: 6),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 2,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: theme
+                                        .colorScheme
+                                        .surfaceContainerHighest,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Text(
+                                    'On menu',
+                                    style: theme.textTheme.labelSmall,
+                                  ),
+                                ),
+                            ],
+                          ),
+                          subtitle: Text(
+                            [
+                              dish.defaultCourse.label,
+                              '${dish.servings} srv',
+                              if (dish.totalMinutes != null)
+                                '${dish.totalMinutes} min',
+                              if (dish.tags.isNotEmpty)
+                                dish.tags.take(2).map((t) => '#$t').join(' '),
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                          trailing: Checkbox(
+                            value: isPicked,
+                            onChanged: (v) {
+                              setState(() {
+                                if (v == true) {
+                                  _pickedIds.add(dish.id);
+                                } else {
+                                  _pickedIds.remove(dish.id);
+                                }
+                              });
+                            },
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: _pickedIds.isEmpty
+                      ? null
+                      : () {
+                          for (final dishId in _pickedIds) {
+                            notifier.addDishToEvent(widget.eventId, dishId);
+                          }
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                _pickedIds.length == 1
+                                    ? 'Added 1 dish to menu.'
+                                    : 'Added ${_pickedIds.length} dishes to menu.',
+                              ),
+                            ),
+                          );
+                        },
+                  child: Text(
+                    _pickedIds.isEmpty
+                        ? 'Select dishes to add'
+                        : (_pickedIds.length == 1
+                              ? 'Add 1 dish'
+                              : 'Add ${_pickedIds.length} dishes'),
+                  ),
+                ),
+              ),
+            ),
           ),
         ],
       ),
