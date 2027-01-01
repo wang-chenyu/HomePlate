@@ -311,65 +311,68 @@ class RecipesScreen extends ConsumerWidget {
 
         // Floating glass batch action bar (multi-select)
         if (ui.selectionMode && ui.selectedIds.isNotEmpty)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 98),
-            child: GlassSurface(
-              borderRadius: BorderRadius.circular(28),
-              padding: const EdgeInsets.symmetric(
-                horizontal: 10,
-                vertical: 8,
-              ),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.icon(
-                      onPressed: () => _showBatchScheduleSheet(
-                        context,
-                        ui.selectedIds.toList(),
-                        uiNotifier.clearSelection,
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+              child: GlassSurface(
+                borderRadius: BorderRadius.circular(28),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 8,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () => _showBatchScheduleSheet(
+                          context,
+                          ui.selectedIds.toList(),
+                          uiNotifier.clearSelection,
+                        ),
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: const Text('Schedule'),
                       ),
-                      icon: const Icon(Icons.calendar_today, size: 16),
-                      label: const Text('Schedule'),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: () => _showBatchEventSheet(
-                        context,
-                        state,
-                        notifier,
-                        ui.selectedIds.toList(),
-                        uiNotifier.clearSelection,
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _showBatchEventSheet(
+                          context,
+                          state,
+                          notifier,
+                          ui.selectedIds.toList(),
+                          uiNotifier.clearSelection,
+                        ),
+                        icon: const Icon(Icons.celebration_outlined, size: 16),
+                        label: const Text('Event'),
                       ),
-                      icon: const Icon(Icons.celebration_outlined, size: 16),
-                      label: const Text('Event'),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: OutlinedButton.icon(
-                      onPressed: () {
-                        final ids = ui.selectedIds.toList();
-                        for (final id in ids) {
-                          notifier.addToPlan(id);
-                        }
-                        uiNotifier.clearSelection();
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          SnackBar(
-                            content: Text(
-                              ids.length == 1
-                                  ? 'Added 1 dish to To Cook.'
-                                  : 'Added ${ids.length} dishes to To Cook.',
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final ids = ui.selectedIds.toList();
+                          for (final id in ids) {
+                            notifier.addToPlan(id);
+                          }
+                          uiNotifier.clearSelection();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                ids.length == 1
+                                    ? 'Added 1 dish to To Cook.'
+                                    : 'Added ${ids.length} dishes to To Cook.',
+                              ),
                             ),
-                          ),
-                        );
-                      },
-                      icon: const Icon(Icons.playlist_add, size: 16),
-                      label: const Text('To Cook'),
+                          );
+                        },
+                        icon: const Icon(Icons.playlist_add, size: 16),
+                        label: const Text('To Cook'),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),

@@ -174,11 +174,13 @@ class _HomeShellState extends ConsumerState<_HomeShell> {
         ],
       ),
       body: _pages[_selectedIndex],
-      bottomNavigationBar: LiquidGlassTabBar(
-        selectedIndex: _selectedIndex,
-        onSelected: (i) => setState(() => _selectedIndex = i),
-        items: _tabs,
-      ),
+      bottomNavigationBar: (_selectedIndex == 0 && recipesUi.selectionMode)
+          ? null
+          : LiquidGlassTabBar(
+              selectedIndex: _selectedIndex,
+              onSelected: (i) => setState(() => _selectedIndex = i),
+              items: _tabs,
+            ),
     );
   }
 }
