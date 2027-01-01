@@ -40,6 +40,27 @@ enum _RecipeViewMode {
 
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   _RecipeViewMode _viewMode = _RecipeViewMode.twoColumnGrid;
+  bool _selectionMode = false;
+  final Set<String> _selectedIds = {};
+
+  void _toggleSelection(String dishId) {
+    setState(() {
+      if (_selectedIds.contains(dishId)) {
+        _selectedIds.remove(dishId);
+        if (_selectedIds.isEmpty) _selectionMode = false;
+      } else {
+        _selectionMode = true;
+        _selectedIds.add(dishId);
+      }
+    });
+  }
+
+  void _exitSelection() {
+    setState(() {
+      _selectionMode = false;
+      _selectedIds.clear();
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,6 +127,27 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                         borderRadius: BorderRadius.circular(22),
                       ),
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton.filledTonal(
+                  tooltip: _selectionMode
+                      ? 'Exit multi-select'
+                      : 'Select multiple dishes',
+                  padding: EdgeInsets.zero,
+                  onPressed: () {
+                    if (_selectionMode) {
+                      _exitSelection();
+                    } else {
+                      setState(() => _selectionMode = true);
+                    }
+                  },
+                  icon: Icon(
+                    _selectionMode ? Icons.close : Icons.checklist_outlined,
                   ),
                 ),
               ),
@@ -195,16 +237,47 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              filter.activeCount > 0 || filter.query.trim().isNotEmpty
-                  ? '${dishes.length} of ${state.dishes.length} dishes'
-                  : '${state.dishes.length} ${state.dishes.length == 1 ? 'dish' : 'dishes'}',
-              style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+          child: Row(
+            children: [
+              Text(
+                _selectionMode
+                    ? '${_selectedIds.length} selected'
+                    : (filter.activeCount > 0 || filter.query.trim().isNotEmpty
+                          ? '${dishes.length} of ${state.dishes.length} dishes'
+                          : '${state.dishes.length} ${state.dishes.length == 1 ? 'dish' : 'dishes'}'),
+                style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: _selectionMode
+                      ? Theme.of(context).colorScheme.primary
+                      : Theme.of(context).colorScheme.onSurfaceVariant,
+                  fontWeight: _selectionMode ? FontWeight.w600 : null,
+                ),
               ),
-            ),
+              const Spacer(),
+              if (_selectionMode) ...[
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                  ),
+                  onPressed: () {
+                    setState(() {
+                      if (_selectedIds.length == dishes.length) {
+                        _selectedIds.clear();
+                      } else {
+                        _selectedIds
+                          ..clear()
+                          ..addAll(dishes.map((d) => d.id));
+                      }
+                    });
+                  },
+                  child: Text(
+                    _selectedIds.length == dishes.length && dishes.isNotEmpty
+                        ? 'Clear'
+                        : 'Select all',
+                  ),
+                ),
+              ],
+            ],
           ),
         ),
         Expanded(
@@ -214,7 +287,12 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 )
               : switch (_viewMode) {
                   _RecipeViewMode.twoColumnGrid => GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      _selectionMode ? 104 : 96,
+                    ),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -225,22 +303,39 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
+                      final isSelected = _selectedIds.contains(dish.id);
                       return _DishGridCard(
                         dish: dish,
-                        onTap: () => _openDetail(context, dish.id),
+                        selectionMode: _selectionMode,
+                        isSelected: isSelected,
+                        onTap: () => _selectionMode
+                            ? _toggleSelection(dish.id)
+                            : _openDetail(context, dish.id),
+                        onLongPress: () => _toggleSelection(dish.id),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(dish.id),
                       );
                     },
                   ),
                   _RecipeViewMode.list => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      0,
+                      16,
+                      _selectionMode ? 104 : 96,
+                    ),
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
+                      final isSelected = _selectedIds.contains(dish.id);
                       return _CompactDishTile(
                         dish: dish,
-                        onTap: () => _openDetail(context, dish.id),
+                        selectionMode: _selectionMode,
+                        isSelected: isSelected,
+                        onTap: () => _selectionMode
+                            ? _toggleSelection(dish.id)
+                            : _openDetail(context, dish.id),
+                        onLongPress: () => _toggleSelection(dish.id),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(dish.id),
                       );
@@ -248,6 +343,64 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   ),
                 },
         ),
+        if (_selectionMode && _selectedIds.isNotEmpty)
+          Material(
+            elevation: 6,
+            color: Theme.of(context).colorScheme.surfaceContainerHigh,
+            child: SafeArea(
+              top: false,
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 10,
+                ),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: () =>
+                            _showBatchScheduleSheet(context, notifier),
+                        icon: const Icon(Icons.calendar_today, size: 16),
+                        label: const Text('Schedule'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () =>
+                            _showBatchEventSheet(context, state, notifier),
+                        icon: const Icon(Icons.celebration_outlined, size: 16),
+                        label: const Text('Event'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        onPressed: () {
+                          final count = _selectedIds.length;
+                          for (final id in _selectedIds) {
+                            notifier.addToPlan(id);
+                          }
+                          _exitSelection();
+                          ScaffoldMessenger.of(context).showSnackBar(
+                            SnackBar(
+                              content: Text(
+                                count == 1
+                                    ? 'Added 1 dish to To Cook.'
+                                    : 'Added $count dishes to To Cook.',
+                              ),
+                            ),
+                          );
+                        },
+                        icon: const Icon(Icons.playlist_add, size: 16),
+                        label: const Text('To Cook'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -266,6 +419,209 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => const _AllFiltersSheet(),
+    );
+  }
+
+  void _showBatchScheduleSheet(
+    BuildContext context,
+    AppStateNotifier notifier,
+  ) {
+    final ids = List<String>.from(_selectedIds);
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _BatchScheduleSheet(
+        dishIds: ids,
+        onDone: _exitSelection,
+      ),
+    );
+  }
+
+  void _showBatchEventSheet(
+    BuildContext context,
+    AppState state,
+    AppStateNotifier notifier,
+  ) {
+    final ids = List<String>.from(_selectedIds);
+    final now = DateTime.now();
+    final upcoming = state.events
+        .where((e) => !e.serveAt.isBefore(now))
+        .toList()
+      ..sort((a, b) => a.serveAt.compareTo(b.serveAt));
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Text(
+                ids.length == 1
+                    ? 'Add 1 dish to Event'
+                    : 'Add ${ids.length} dishes to Event',
+                style: Theme.of(context).textTheme.titleLarge,
+              ),
+            ),
+            if (upcoming.isEmpty)
+              const Padding(
+                padding: EdgeInsets.all(24),
+                child: Text(
+                  'No upcoming events yet. Create one in Plan → Events.',
+                  textAlign: TextAlign.center,
+                ),
+              )
+            else
+              for (final ev in upcoming)
+                ListTile(
+                  leading: const Icon(Icons.celebration_outlined),
+                  title: Text(ev.name),
+                  subtitle: Text(
+                    '${ev.guestCount} people · ${ev.dishes.length} dishes',
+                  ),
+                  trailing: const Icon(Icons.add_circle_outline),
+                  onTap: () {
+                    for (final id in ids) {
+                      notifier.addDishToEvent(ev.id, id);
+                    }
+                    Navigator.of(sheetContext).pop();
+                    _exitSelection();
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(
+                          ids.length == 1
+                              ? 'Added 1 dish to "${ev.name}".'
+                              : 'Added ${ids.length} dishes to "${ev.name}".',
+                        ),
+                      ),
+                    );
+                  },
+                ),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _BatchScheduleSheet extends ConsumerStatefulWidget {
+  const _BatchScheduleSheet({
+    required this.dishIds,
+    required this.onDone,
+  });
+
+  final List<String> dishIds;
+  final VoidCallback onDone;
+
+  @override
+  ConsumerState<_BatchScheduleSheet> createState() =>
+      _BatchScheduleSheetState();
+}
+
+class _BatchScheduleSheetState extends ConsumerState<_BatchScheduleSheet> {
+  DateTime _selectedDate = DateTime.now();
+  String _selectedSlot = 'Dinner';
+
+  DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _dayOnly(DateTime.now());
+    final tomorrow = today.add(const Duration(days: 1));
+    final isToday = _dayOnly(_selectedDate) == today;
+    final isTomorrow = _dayOnly(_selectedDate) == tomorrow;
+    final slots = ref.watch(appStateProvider).settings.mealSlots;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            widget.dishIds.length == 1
+                ? 'Schedule 1 dish'
+                : 'Schedule ${widget.dishIds.length} dishes',
+            style: Theme.of(context).textTheme.titleLarge,
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Today'),
+                selected: isToday,
+                onSelected: (_) => setState(() => _selectedDate = today),
+              ),
+              ChoiceChip(
+                label: const Text('Tomorrow'),
+                selected: isTomorrow,
+                onSelected: (_) => setState(() => _selectedDate = tomorrow),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.calendar_today, size: 16),
+                label: Text(
+                  (!isToday && !isTomorrow)
+                      ? '${_selectedDate.month}/${_selectedDate.day}'
+                      : 'Pick date',
+                ),
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedDate,
+                    firstDate: today,
+                    lastDate: today.add(const Duration(days: 365)),
+                  );
+                  if (picked != null) {
+                    setState(() => _selectedDate = picked);
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final slot in slots)
+                ChoiceChip(
+                  label: Text(slot),
+                  selected: _selectedSlot == slot,
+                  onSelected: (_) => setState(() => _selectedSlot = slot),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              final notifier = ref.read(appStateProvider.notifier);
+              for (final id in widget.dishIds) {
+                notifier.addToPlan(
+                  id,
+                  date: _dayOnly(_selectedDate),
+                  mealSlot: _selectedSlot,
+                );
+              }
+              Navigator.of(context).pop();
+              widget.onDone();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    widget.dishIds.length == 1
+                        ? 'Scheduled 1 dish for $_selectedSlot.'
+                        : 'Scheduled ${widget.dishIds.length} dishes for $_selectedSlot.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Add to Scheduled Meals'),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -419,12 +775,18 @@ class _DishGridCard extends StatelessWidget {
   const _DishGridCard({
     required this.dish,
     required this.onTap,
+    required this.onLongPress,
     required this.onToggleFavorite,
+    this.selectionMode = false,
+    this.isSelected = false,
   });
 
   final Dish dish;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final VoidCallback onToggleFavorite;
+  final bool selectionMode;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -433,10 +795,16 @@ class _DishGridCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      elevation: isSelected ? 3 : 1,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+        side: isSelected
+            ? BorderSide(color: theme.colorScheme.primary, width: 2.5)
+            : BorderSide.none,
+      ),
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -464,26 +832,38 @@ class _DishGridCard extends StatelessWidget {
                   Positioned(
                     top: 6,
                     right: 6,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      shape: const CircleBorder(),
-                      child: InkWell(
-                        customBorder: const CircleBorder(),
-                        onTap: onToggleFavorite,
-                        child: Padding(
-                          padding: const EdgeInsets.all(6),
-                          child: Icon(
-                            dish.isFavorite
-                                ? Icons.favorite
-                                : Icons.favorite_border,
-                            size: 18,
-                            color: dish.isFavorite
-                                ? const Color(0xFFFF6B6B)
-                                : Colors.white,
+                    child: selectionMode
+                        ? CircleAvatar(
+                            radius: 14,
+                            backgroundColor: isSelected
+                                ? theme.colorScheme.primary
+                                : Colors.black.withValues(alpha: 0.45),
+                            child: Icon(
+                              isSelected ? Icons.check : Icons.circle_outlined,
+                              size: 16,
+                              color: Colors.white,
+                            ),
+                          )
+                        : Material(
+                            color: Colors.black.withValues(alpha: 0.35),
+                            shape: const CircleBorder(),
+                            child: InkWell(
+                              customBorder: const CircleBorder(),
+                              onTap: onToggleFavorite,
+                              child: Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: Icon(
+                                  dish.isFavorite
+                                      ? Icons.favorite
+                                      : Icons.favorite_border,
+                                  size: 18,
+                                  color: dish.isFavorite
+                                      ? const Color(0xFFFF6B6B)
+                                      : Colors.white,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                    ),
                   ),
                   if (dish.totalMinutes != null)
                     Positioned(
@@ -538,12 +918,18 @@ class _CompactDishTile extends StatelessWidget {
   const _CompactDishTile({
     required this.dish,
     required this.onTap,
+    required this.onLongPress,
     required this.onToggleFavorite,
+    this.selectionMode = false,
+    this.isSelected = false,
   });
 
   final Dish dish;
   final VoidCallback onTap;
+  final VoidCallback onLongPress;
   final VoidCallback onToggleFavorite;
+  final bool selectionMode;
+  final bool isSelected;
 
   @override
   Widget build(BuildContext context) {
@@ -551,8 +937,12 @@ class _CompactDishTile extends StatelessWidget {
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       clipBehavior: Clip.antiAlias,
+      color: isSelected
+          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
+          : null,
       child: ListTile(
         onTap: onTap,
+        onLongPress: onLongPress,
         contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         leading: ClipRRect(
           borderRadius: BorderRadius.circular(10),
@@ -574,13 +964,18 @@ class _CompactDishTile extends StatelessWidget {
             if (dish.totalMinutes != null) '${dish.totalMinutes} min',
           ].join(' · '),
         ),
-        trailing: IconButton(
-          icon: Icon(
-            dish.isFavorite ? Icons.favorite : Icons.favorite_border,
-            color: dish.isFavorite ? theme.colorScheme.error : null,
-          ),
-          onPressed: onToggleFavorite,
-        ),
+        trailing: selectionMode
+            ? Checkbox(
+                value: isSelected,
+                onChanged: (_) => onTap(),
+              )
+            : IconButton(
+                icon: Icon(
+                  dish.isFavorite ? Icons.favorite : Icons.favorite_border,
+                  color: dish.isFavorite ? theme.colorScheme.error : null,
+                ),
+                onPressed: onToggleFavorite,
+              ),
       ),
     );
   }
