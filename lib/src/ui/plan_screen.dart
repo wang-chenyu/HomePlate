@@ -361,7 +361,6 @@ class _EventSummaryCard extends StatelessWidget {
                   event.postEventNotes!,
                   style: theme.textTheme.bodySmall?.copyWith(
                     color: theme.colorScheme.onSurfaceVariant,
-                    fontStyle: FontStyle.italic,
                   ),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
