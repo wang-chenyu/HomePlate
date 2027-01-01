@@ -21,6 +21,7 @@ class AppState {
     required this.events,
     required this.cookLogs,
     required this.shoppingList,
+    this.managedTags = const [],
     this.filter = const DishFilter(),
   });
 
@@ -32,6 +33,7 @@ class AppState {
   final List<CookingEvent> events;
   final List<CookLog> cookLogs;
   final ShoppingList shoppingList;
+  final List<String> managedTags;
   final DishFilter filter;
 
   Map<String, Dish> get dishesById => {for (final d in dishes) d.id: d};
@@ -40,6 +42,7 @@ class AppState {
       SearchIndex.search(dishes, filter, cookLogs: cookLogs);
 
   Set<String> get allTags => {
+    ...managedTags,
     for (final d in dishes) ...d.tags,
   };
 
@@ -52,6 +55,7 @@ class AppState {
     List<CookingEvent>? events,
     List<CookLog>? cookLogs,
     ShoppingList? shoppingList,
+    List<String>? managedTags,
     DishFilter? filter,
   }) => AppState(
     settings: settings ?? this.settings,
@@ -62,6 +66,7 @@ class AppState {
     events: events ?? this.events,
     cookLogs: cookLogs ?? this.cookLogs,
     shoppingList: shoppingList ?? this.shoppingList,
+    managedTags: managedTags ?? this.managedTags,
     filter: filter ?? this.filter,
   );
 }
@@ -152,10 +157,104 @@ class AppStateNotifier extends Notifier<AppState> {
       updatedAt: now,
     );
 
+    final nextManaged = <String>{...state.managedTags, ...tags}.toList()..sort();
+
     state = state.copyWith(
       ingredients: updatedIngredients,
       dishes: [dish, ...state.dishes],
+      managedTags: nextManaged,
     );
+  }
+
+  // ---- Tags ----
+
+  void addTag(String rawTag) {
+    final tag = rawTag.trim();
+    if (tag.isEmpty) return;
+    if (state.allTags.any((t) => t.toLowerCase() == tag.toLowerCase())) return;
+    final next = [...state.managedTags, tag]..sort();
+    state = state.copyWith(managedTags: next);
+  }
+
+  void renameTag(String oldTag, String rawNewTag) {
+    final newTag = rawNewTag.trim();
+    if (newTag.isEmpty || newTag == oldTag) return;
+
+    final nextManaged = <String>{
+      for (final t in state.allTags) t == oldTag ? newTag : t,
+    }.toList()
+      ..sort();
+
+    final nextDishes = state.dishes.map((d) {
+      if (!d.tags.contains(oldTag)) return d;
+      final updated = <String>{
+        for (final t in d.tags) t == oldTag ? newTag : t,
+      }.toList();
+      return d.copyWith(tags: updated);
+    }).toList();
+
+    final nextFilterTags = <String>{
+      for (final t in state.filter.tags) t == oldTag ? newTag : t,
+    };
+
+    state = state.copyWith(
+      managedTags: nextManaged,
+      dishes: nextDishes,
+      filter: DishFilter(
+        query: state.filter.query,
+        categoryIds: state.filter.categoryIds,
+        tags: nextFilterTags,
+        favoritesOnly: state.filter.favoritesOnly,
+        maxTotalMinutes: state.filter.maxTotalMinutes,
+        ingredientIds: state.filter.ingredientIds,
+        sort: state.filter.sort,
+      ),
+    );
+  }
+
+  void deleteTag(String tag) {
+    final nextManaged = state.allTags.where((t) => t != tag).toList()..sort();
+    final nextDishes = state.dishes
+        .map(
+          (d) => d.tags.contains(tag)
+              ? d.copyWith(tags: d.tags.where((t) => t != tag).toList())
+              : d,
+        )
+        .toList();
+    final nextFilterTags = state.filter.tags.where((t) => t != tag).toSet();
+
+    state = state.copyWith(
+      managedTags: nextManaged,
+      dishes: nextDishes,
+      filter: DishFilter(
+        query: state.filter.query,
+        categoryIds: state.filter.categoryIds,
+        tags: nextFilterTags,
+        favoritesOnly: state.filter.favoritesOnly,
+        maxTotalMinutes: state.filter.maxTotalMinutes,
+        ingredientIds: state.filter.ingredientIds,
+        sort: state.filter.sort,
+      ),
+    );
+  }
+
+  void toggleDishTag(String dishId, String rawTag) {
+    final tag = rawTag.trim();
+    if (tag.isEmpty) return;
+
+    final nextManaged = <String>{...state.allTags, tag}.toList()..sort();
+    final nextDishes = state.dishes.map((d) {
+      if (d.id != dishId) return d;
+      final tags = List<String>.from(d.tags);
+      if (tags.contains(tag)) {
+        tags.remove(tag);
+      } else {
+        tags.add(tag);
+      }
+      return d.copyWith(tags: tags);
+    }).toList();
+
+    state = state.copyWith(managedTags: nextManaged, dishes: nextDishes);
   }
 
   void toggleFavorite(String dishId) {
@@ -916,6 +1015,7 @@ class AppStateNotifier extends Notifier<AppState> {
         ),
       ],
       shoppingList: shopping,
+      managedTags: ({for (final d in dishes) ...d.tags}).toList()..sort(),
     );
   }
 }

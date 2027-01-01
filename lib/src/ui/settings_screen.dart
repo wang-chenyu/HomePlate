@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../models/enums.dart';
 import '../state/app_state.dart';
+import 'manage_tags_screen.dart';
 
 class SettingsScreen extends ConsumerWidget {
   const SettingsScreen({super.key});
@@ -106,6 +107,24 @@ class SettingsScreen extends ConsumerWidget {
                 leading: const Icon(Icons.celebration_outlined),
                 title: const Text('Hosted events'),
                 trailing: Text('${state.events.length}'),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.label_outline),
+                title: const Text('Manage tags'),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text('${state.allTags.length}'),
+                    const SizedBox(width: 4),
+                    const Icon(Icons.chevron_right),
+                  ],
+                ),
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const ManageTagsScreen(),
+                  ),
+                ),
               ),
             ],
           ),

@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:home_plate/main.dart';
@@ -52,5 +53,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Household size'), findsOneWidget);
     expect(find.text('3'), findsNWidgets(2)); // household size + 3 hosted events
+    expect(find.text('Manage tags'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -300));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Manage tags'));
+    await tester.pumpAndSettle();
+    expect(find.text('Manage Tags'), findsOneWidget);
+    expect(find.text('#quick'), findsOneWidget);
   });
 }

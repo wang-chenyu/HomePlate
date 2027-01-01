@@ -110,6 +110,11 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
                           label: Text('${dish.totalMinutes} min'),
                         ),
                       for (final tag in dish.tags) Chip(label: Text('#$tag')),
+                      ActionChip(
+                        avatar: const Icon(Icons.add, size: 16),
+                        label: const Text('Tag'),
+                        onPressed: () => _showManageDishTagsSheet(context, dish),
+                      ),
                     ],
                   ),
                   if (dish.notes != null && dish.notes!.isNotEmpty) ...[
@@ -243,6 +248,15 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       context: context,
       showDragHandle: true,
       builder: (_) => _AddToEventSheet(dish: dish),
+    );
+  }
+
+  void _showManageDishTagsSheet(BuildContext context, Dish dish) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _ManageDishTagsSheet(dishId: dish.id),
     );
   }
 
@@ -462,6 +476,112 @@ class _AddToEventSheet extends ConsumerWidget {
                   );
                 },
               ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ManageDishTagsSheet extends ConsumerStatefulWidget {
+  const _ManageDishTagsSheet({required this.dishId});
+
+  final String dishId;
+
+  @override
+  ConsumerState<_ManageDishTagsSheet> createState() =>
+      _ManageDishTagsSheetState();
+}
+
+class _ManageDishTagsSheetState extends ConsumerState<_ManageDishTagsSheet> {
+  final _newTagCtrl = TextEditingController();
+
+  @override
+  void dispose() {
+    _newTagCtrl.dispose();
+    super.dispose();
+  }
+
+  void _createAndAdd() {
+    final tag = _newTagCtrl.text.trim();
+    if (tag.isEmpty) return;
+    ref.read(appStateProvider.notifier).toggleDishTag(widget.dishId, tag);
+    _newTagCtrl.clear();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final state = ref.watch(appStateProvider);
+    final dish = state.dishesById[widget.dishId];
+    if (dish == null) return const SizedBox.shrink();
+
+    final notifier = ref.read(appStateProvider.notifier);
+    final allTags = state.allTags.toList()..sort();
+
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        4,
+        16,
+        24 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Tags for "${dish.name}"',
+            style: Theme.of(context).textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: 44,
+                  child: TextField(
+                    controller: _newTagCtrl,
+                    onSubmitted: (_) => _createAndAdd(),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      hintText: 'New tag...',
+                      contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                      ),
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              SizedBox(
+                height: 44,
+                child: FilledButton(
+                  onPressed: _createAndAdd,
+                  child: const Text('Add'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          if (allTags.isEmpty)
+            const Text('No tags yet. Type one above to add it.')
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                for (final tag in allTags)
+                  FilterChip(
+                    label: Text('#$tag'),
+                    selected: dish.tags.contains(tag),
+                    onSelected: (_) => notifier.toggleDishTag(dish.id, tag),
+                  ),
+              ],
+            ),
         ],
       ),
     );
