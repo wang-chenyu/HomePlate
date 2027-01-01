@@ -9,9 +9,9 @@ void main() {
   ) async {
     await tester.pumpWidget(const ProviderScope(child: HomePlateApp()));
 
-    // Recipes tab shows seeded large-photo dish cards.
+    // Recipes tab shows seeded dishes and app-bar Add Dish button.
     expect(find.text('Tomato Egg Soup (西红柿蛋汤)'), findsOneWidget);
-    expect(find.text('Add Dish'), findsOneWidget);
+    expect(find.byTooltip('Add Dish'), findsOneWidget);
 
     // Toggle between 2-column grid (default) and compact list view.
     expect(find.byTooltip('Switch to list view'), findsOneWidget);

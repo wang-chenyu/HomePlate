@@ -10,9 +10,7 @@ import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
-  const RecipesScreen({super.key, this.onSelectionModeChanged});
-
-  final ValueChanged<bool>? onSelectionModeChanged;
+  const RecipesScreen({super.key});
 
   @override
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
@@ -45,20 +43,13 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
 
-  void _setSelectionMode(bool active) {
-    if (_selectionMode != active) {
-      _selectionMode = active;
-      widget.onSelectionModeChanged?.call(active);
-    }
-  }
-
   void _toggleSelection(String dishId) {
     setState(() {
       if (_selectedIds.contains(dishId)) {
         _selectedIds.remove(dishId);
-        if (_selectedIds.isEmpty) _setSelectionMode(false);
+        if (_selectedIds.isEmpty) _selectionMode = false;
       } else {
-        _setSelectionMode(true);
+        _selectionMode = true;
         _selectedIds.add(dishId);
       }
     });
@@ -66,7 +57,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
 
   void _exitSelection() {
     setState(() {
-      _setSelectionMode(false);
+      _selectionMode = false;
       _selectedIds.clear();
     });
   }
@@ -152,7 +143,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     if (_selectionMode) {
                       _exitSelection();
                     } else {
-                      setState(() => _setSelectionMode(true));
+                      setState(() => _selectionMode = true);
                     }
                   },
                   icon: Icon(
@@ -296,12 +287,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 )
               : switch (_viewMode) {
                   _RecipeViewMode.twoColumnGrid => GridView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      0,
-                      16,
-                      _selectionMode ? 104 : 96,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -327,12 +313,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     },
                   ),
                   _RecipeViewMode.list => ListView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      16,
-                      0,
-                      16,
-                      _selectionMode ? 104 : 96,
-                    ),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
