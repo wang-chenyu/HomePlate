@@ -35,6 +35,14 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
     final currentServings = _servings ?? dish.servings;
     final scale = dish.servings > 0 ? currentServings / dish.servings : 1.0;
     final notifier = ref.read(appStateProvider.notifier);
+    final dishLogs = state.cookLogs
+        .where((l) => l.dishId == dish.id)
+        .toList()
+      ..sort((a, b) => b.cookedAt.compareTo(a.cookedAt));
+    final ratedLogs = dishLogs.where((l) => l.rating != null).toList();
+    final avgRating = ratedLogs.isEmpty
+        ? null
+        : ratedLogs.fold<int>(0, (s, l) => s + l.rating!) / ratedLogs.length;
     final theme = Theme.of(context);
 
     return Scaffold(
@@ -136,6 +144,17 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
                           avatar: const Icon(Icons.schedule, size: 16),
                           label: Text('${dish.totalMinutes} min'),
                         ),
+                      if (avgRating != null)
+                        Chip(
+                          avatar: const Icon(
+                            Icons.star,
+                            size: 16,
+                            color: Color(0xFFD98E32),
+                          ),
+                          label: Text(
+                            '${avgRating.toStringAsFixed(1)} (${ratedLogs.length})',
+                          ),
+                        ),
                       for (final tag in dish.tags) Chip(label: Text('#$tag')),
                       ActionChip(
                         avatar: const Icon(Icons.add, size: 16),
@@ -225,7 +244,72 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
                 ],
               ),
             ),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+
+          // Cook History & Ratings
+          Row(
+            children: [
+              Text(
+                'Cook History (${dishLogs.length})',
+                style: theme.textTheme.titleMedium,
+              ),
+              const Spacer(),
+              TextButton.icon(
+                onPressed: () => _showAddLogSheet(context, dish),
+                icon: const Icon(Icons.add, size: 18),
+                label: const Text('Add rating'),
+              ),
+            ],
+          ),
+          if (dishLogs.isEmpty)
+            const Card(
+              child: Padding(
+                padding: EdgeInsets.all(14),
+                child: Text('No ratings or history yet.'),
+              ),
+            )
+          else
+            Card(
+              child: Column(
+                children: [
+                  for (var i = 0; i < dishLogs.length; i++) ...[
+                    if (i > 0) const Divider(height: 1),
+                    ListTile(
+                      dense: true,
+                      title: Row(
+                        children: [
+                          Text(
+                            '${dishLogs[i].cookedAt.year}-${dishLogs[i].cookedAt.month.toString().padLeft(2, '0')}-${dishLogs[i].cookedAt.day.toString().padLeft(2, '0')}',
+                            style: theme.textTheme.bodyMedium?.copyWith(
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (dishLogs[i].rating != null) ...[
+                            const SizedBox(width: 8),
+                            for (var s = 0; s < dishLogs[i].rating!; s++)
+                              const Icon(
+                                Icons.star,
+                                size: 14,
+                                color: Color(0xFFD98E32),
+                              ),
+                          ],
+                        ],
+                      ),
+                      subtitle: dishLogs[i].notes != null
+                          ? Text(dishLogs[i].notes!)
+                          : null,
+                      trailing: IconButton(
+                        tooltip: 'Delete entry',
+                        icon: const Icon(Icons.close, size: 16),
+                        onPressed: () =>
+                            notifier.deleteCookLog(dishLogs[i].id),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          const SizedBox(height: 20),
 
           Row(
             children: [
@@ -284,6 +368,15 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _ManageDishTagsSheet(dishId: dish.id),
+    );
+  }
+
+  void _showAddLogSheet(BuildContext context, Dish dish) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _AddCookLogSheet(dishId: dish.id, dishName: dish.name),
     );
   }
 
@@ -568,6 +661,116 @@ class _AddToEventSheet extends ConsumerWidget {
                   );
                 },
               ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddCookLogSheet extends ConsumerStatefulWidget {
+  const _AddCookLogSheet({required this.dishId, required this.dishName});
+
+  final String dishId;
+  final String dishName;
+
+  @override
+  ConsumerState<_AddCookLogSheet> createState() => _AddCookLogSheetState();
+}
+
+class _AddCookLogSheetState extends ConsumerState<_AddCookLogSheet> {
+  final _notesCtrl = TextEditingController();
+  DateTime _date = DateTime.now();
+  int _rating = 5;
+
+  @override
+  void dispose() {
+    _notesCtrl.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        16,
+        4,
+        16,
+        24 + MediaQuery.of(context).viewInsets.bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Rate "${widget.dishName}"',
+            style: theme.textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              const Text('Rating:'),
+              const SizedBox(width: 8),
+              for (var i = 1; i <= 5; i++)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(
+                    minWidth: 36,
+                    minHeight: 36,
+                  ),
+                  onPressed: () => setState(() => _rating = i),
+                  icon: Icon(
+                    i <= _rating ? Icons.star : Icons.star_border,
+                    color: const Color(0xFFD98E32),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: ActionChip(
+              avatar: const Icon(Icons.calendar_today, size: 16),
+              label: Text(
+                '${_date.year}-${_date.month.toString().padLeft(2, '0')}-${_date.day.toString().padLeft(2, '0')}',
+              ),
+              onPressed: () async {
+                final picked = await showDatePicker(
+                  context: context,
+                  initialDate: _date,
+                  firstDate: DateTime(2020),
+                  lastDate: DateTime.now().add(const Duration(days: 1)),
+                );
+                if (picked != null) setState(() => _date = picked);
+              },
+            ),
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _notesCtrl,
+            maxLines: 2,
+            decoration: const InputDecoration(
+              labelText: 'Notes (optional)',
+              hintText: 'e.g., less salt next time',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              ref.read(appStateProvider.notifier).addCookLog(
+                dishId: widget.dishId,
+                cookedAt: _date,
+                rating: _rating,
+                notes: _notesCtrl.text,
+              );
+              Navigator.of(context).pop();
+            },
+            child: const Text('Save'),
+          ),
         ],
       ),
     );

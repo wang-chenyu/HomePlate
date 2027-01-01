@@ -373,6 +373,7 @@ class AppStateNotifier extends Notifier<AppState> {
     state = state.copyWith(
       dishes: state.dishes.where((d) => d.id != dishId).toList(),
       planEntries: state.planEntries.where((p) => p.dishId != dishId).toList(),
+      cookLogs: state.cookLogs.where((c) => c.dishId != dishId).toList(),
       events: state.events
           .map(
             (e) => CookingEvent(
@@ -390,6 +391,31 @@ class AppStateNotifier extends Notifier<AppState> {
             ),
           )
           .toList(),
+    );
+  }
+
+  // ---- Cook History & Ratings ----
+
+  void addCookLog({
+    required String dishId,
+    DateTime? cookedAt,
+    int? rating,
+    String? notes,
+  }) {
+    final trimmed = notes?.trim();
+    final log = CookLog(
+      id: _uuid.v4(),
+      dishId: dishId,
+      cookedAt: cookedAt ?? DateTime.now(),
+      rating: rating?.clamp(1, 5),
+      notes: (trimmed == null || trimmed.isEmpty) ? null : trimmed,
+    );
+    state = state.copyWith(cookLogs: [log, ...state.cookLogs]);
+  }
+
+  void deleteCookLog(String logId) {
+    state = state.copyWith(
+      cookLogs: state.cookLogs.where((l) => l.id != logId).toList(),
     );
   }
 
