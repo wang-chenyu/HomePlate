@@ -10,7 +10,9 @@ import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
-  const RecipesScreen({super.key});
+  const RecipesScreen({super.key, this.onSelectionModeChanged});
+
+  final ValueChanged<bool>? onSelectionModeChanged;
 
   @override
   ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
@@ -43,13 +45,20 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
   bool _selectionMode = false;
   final Set<String> _selectedIds = {};
 
+  void _setSelectionMode(bool active) {
+    if (_selectionMode != active) {
+      _selectionMode = active;
+      widget.onSelectionModeChanged?.call(active);
+    }
+  }
+
   void _toggleSelection(String dishId) {
     setState(() {
       if (_selectedIds.contains(dishId)) {
         _selectedIds.remove(dishId);
-        if (_selectedIds.isEmpty) _selectionMode = false;
+        if (_selectedIds.isEmpty) _setSelectionMode(false);
       } else {
-        _selectionMode = true;
+        _setSelectionMode(true);
         _selectedIds.add(dishId);
       }
     });
@@ -57,7 +66,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
 
   void _exitSelection() {
     setState(() {
-      _selectionMode = false;
+      _setSelectionMode(false);
       _selectedIds.clear();
     });
   }
@@ -143,7 +152,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     if (_selectionMode) {
                       _exitSelection();
                     } else {
-                      setState(() => _selectionMode = true);
+                      setState(() => _setSelectionMode(true));
                     }
                   },
                   icon: Icon(

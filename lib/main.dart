@@ -47,14 +47,9 @@ class _HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<_HomeShell> {
   int _selectedIndex = 0;
+  bool _isRecipesSelecting = false;
 
   static const _titles = ['Recipes', 'Plan', 'Shopping', 'Settings'];
-  static const _pages = [
-    RecipesScreen(),
-    PlanScreen(),
-    ShoppingScreen(),
-    SettingsScreen(),
-  ];
 
   void _openAddDish() {
     Navigator.of(context).push(
@@ -67,10 +62,21 @@ class _HomeShellState extends State<_HomeShell> {
 
   @override
   Widget build(BuildContext context) {
+    final pages = [
+      RecipesScreen(
+        onSelectionModeChanged: (active) {
+          if (mounted) setState(() => _isRecipesSelecting = active);
+        },
+      ),
+      const PlanScreen(),
+      const ShoppingScreen(),
+      const SettingsScreen(),
+    ];
+
     return Scaffold(
       appBar: AppBar(title: Text(_titles[_selectedIndex])),
-      body: _pages[_selectedIndex],
-      floatingActionButton: _selectedIndex == 0
+      body: pages[_selectedIndex],
+      floatingActionButton: (_selectedIndex == 0 && !_isRecipesSelecting)
           ? FloatingActionButton.extended(
               onPressed: _openAddDish,
               icon: const Icon(Icons.add),
