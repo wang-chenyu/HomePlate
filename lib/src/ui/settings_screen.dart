@@ -16,7 +16,7 @@ class SettingsScreen extends ConsumerWidget {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 110),
       children: [
         Text('Cooking Defaults', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),

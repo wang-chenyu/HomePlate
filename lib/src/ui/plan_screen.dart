@@ -66,7 +66,7 @@ class _MealsView extends StatelessWidget {
     final theme = Theme.of(context);
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       children: [
         Text(
           'Scheduled Meals (${planned.length})',
@@ -195,7 +195,7 @@ class _EventsView extends StatelessWidget {
       ..sort((a, b) => b.serveAt.compareTo(a.serveAt));
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 110),
       children: [
         FilledButton.icon(
           onPressed: () => _showNewEventSheet(context),

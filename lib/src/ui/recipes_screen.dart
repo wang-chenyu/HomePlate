@@ -8,6 +8,7 @@ import '../models/enums.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
+import 'liquid_glass.dart';
 
 class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
@@ -287,7 +288,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 )
               : switch (_viewMode) {
                   _RecipeViewMode.twoColumnGrid => GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -313,7 +314,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     },
                   ),
                   _RecipeViewMode.list => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 24),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
@@ -334,60 +335,57 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 },
         ),
         if (_selectionMode && _selectedIds.isNotEmpty)
-          Material(
-            elevation: 6,
-            color: Theme.of(context).colorScheme.surfaceContainerHigh,
-            child: SafeArea(
-              top: false,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 10,
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () =>
-                            _showBatchScheduleSheet(context, notifier),
-                        icon: const Icon(Icons.calendar_today, size: 16),
-                        label: const Text('Schedule'),
-                      ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 98),
+            child: GlassSurface(
+              borderRadius: BorderRadius.circular(28),
+              padding: const EdgeInsets.symmetric(
+                horizontal: 10,
+                vertical: 8,
+              ),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: FilledButton.icon(
+                      onPressed: () =>
+                          _showBatchScheduleSheet(context, notifier),
+                      icon: const Icon(Icons.calendar_today, size: 16),
+                      label: const Text('Schedule'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () =>
-                            _showBatchEventSheet(context, state, notifier),
-                        icon: const Icon(Icons.celebration_outlined, size: 16),
-                        label: const Text('Event'),
-                      ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: FilledButton.tonalIcon(
+                      onPressed: () =>
+                          _showBatchEventSheet(context, state, notifier),
+                      icon: const Icon(Icons.celebration_outlined, size: 16),
+                      label: const Text('Event'),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
-                          final count = _selectedIds.length;
-                          for (final id in _selectedIds) {
-                            notifier.addToPlan(id);
-                          }
-                          _exitSelection();
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                count == 1
-                                    ? 'Added 1 dish to To Cook.'
-                                    : 'Added $count dishes to To Cook.',
-                              ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        final count = _selectedIds.length;
+                        for (final id in _selectedIds) {
+                          notifier.addToPlan(id);
+                        }
+                        _exitSelection();
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              count == 1
+                                  ? 'Added 1 dish to To Cook.'
+                                  : 'Added $count dishes to To Cook.',
                             ),
-                          );
-                        },
-                        icon: const Icon(Icons.playlist_add, size: 16),
-                        label: const Text('To Cook'),
-                      ),
+                          ),
+                        );
+                      },
+                      icon: const Icon(Icons.playlist_add, size: 16),
+                      label: const Text('To Cook'),
                     ),
-                  ],
-                ),
+                  ),
+                ],
               ),
             ),
           ),

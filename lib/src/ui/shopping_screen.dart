@@ -57,7 +57,7 @@ class ShoppingScreen extends ConsumerWidget {
                   child: Text('Your shopping list is empty. Tap Regenerate!'),
                 )
               : ListView(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 110),
                   children: [
                     for (final aisle in Aisle.values) ...[
                       if ((grouped.byAisle[aisle] ?? const []).isNotEmpty) ...[
