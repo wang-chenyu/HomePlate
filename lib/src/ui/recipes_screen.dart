@@ -15,17 +15,13 @@ class RecipesScreen extends ConsumerStatefulWidget {
 }
 
 enum _RecipeViewMode {
-  largeCards(
-    nextTooltip: 'Switch to 2-column grid',
-    nextIcon: Icons.grid_view_outlined,
-  ),
   twoColumnGrid(
     nextTooltip: 'Switch to list view',
     nextIcon: Icons.view_list_outlined,
   ),
   list(
-    nextTooltip: 'Switch to large cards',
-    nextIcon: Icons.view_agenda_outlined,
+    nextTooltip: 'Switch to grid view',
+    nextIcon: Icons.grid_view_outlined,
   );
 
   const _RecipeViewMode({
@@ -41,7 +37,7 @@ enum _RecipeViewMode {
 }
 
 class _RecipesScreenState extends ConsumerState<RecipesScreen> {
-  _RecipeViewMode _viewMode = _RecipeViewMode.largeCards;
+  _RecipeViewMode _viewMode = _RecipeViewMode.twoColumnGrid;
 
   @override
   Widget build(BuildContext context) {
@@ -202,19 +198,6 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   child: Text('No matching dishes. Tap + to record one!'),
                 )
               : switch (_viewMode) {
-                  _RecipeViewMode.largeCards => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
-                    itemCount: dishes.length,
-                    itemBuilder: (context, index) {
-                      final dish = dishes[index];
-                      return _DishPhotoCard(
-                        dish: dish,
-                        onTap: () => _openDetail(context, dish.id),
-                        onToggleFavorite: () =>
-                            notifier.toggleFavorite(dish.id),
-                      );
-                    },
-                  ),
                   _RecipeViewMode.twoColumnGrid => GridView.builder(
                     padding: const EdgeInsets.fromLTRB(16, 0, 16, 96),
                     gridDelegate:
@@ -412,172 +395,6 @@ class _AllFiltersSheet extends ConsumerWidget {
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _DishPhotoCard extends StatelessWidget {
-  const _DishPhotoCard({
-    required this.dish,
-    required this.onTap,
-    required this.onToggleFavorite,
-  });
-
-  final Dish dish;
-  final VoidCallback onTap;
-  final VoidCallback onToggleFavorite;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 16),
-      clipBehavior: Clip.antiAlias,
-      elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
-      child: InkWell(
-        onTap: onTap,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // Large dish photo / visual hero
-            AspectRatio(
-              aspectRatio: 16 / 10,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  DishHeroMedia(dish: dish),
-                  // Subtle bottom scrim for badge legibility
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x22000000),
-                          Color(0x00000000),
-                          Color(0x66000000),
-                        ],
-                        stops: [0.0, 0.55, 1.0],
-                      ),
-                    ),
-                  ),
-                  // Top-left course / draft badge
-                  Positioned(
-                    top: 12,
-                    left: 12,
-                    child: Row(
-                      children: [
-                        _OverlayPill(label: dish.defaultCourse.label),
-                        if (dish.isIncomplete) ...[
-                          const SizedBox(width: 6),
-                          _OverlayPill(
-                            label: 'Draft',
-                            backgroundColor: theme.colorScheme.tertiaryContainer
-                                .withValues(alpha: 0.92),
-                            foregroundColor:
-                                theme.colorScheme.onTertiaryContainer,
-                          ),
-                        ],
-                      ],
-                    ),
-                  ),
-                  // Top-right favorite button
-                  Positioned(
-                    top: 8,
-                    right: 8,
-                    child: Material(
-                      color: Colors.black.withValues(alpha: 0.35),
-                      shape: const CircleBorder(),
-                      child: IconButton(
-                        tooltip: dish.isFavorite
-                            ? 'Remove from favorites'
-                            : 'Add to favorites',
-                        icon: Icon(
-                          dish.isFavorite
-                              ? Icons.favorite
-                              : Icons.favorite_border,
-                          color: dish.isFavorite
-                              ? const Color(0xFFFF6B6B)
-                              : Colors.white,
-                        ),
-                        onPressed: onToggleFavorite,
-                      ),
-                    ),
-                  ),
-                  // Bottom-left quick time badge
-                  if (dish.totalMinutes != null)
-                    Positioned(
-                      bottom: 12,
-                      left: 12,
-                      child: _OverlayPill(
-                        icon: Icons.schedule,
-                        label: '${dish.totalMinutes} min',
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            // Card footer
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    dish.name,
-                    style: theme.textTheme.titleLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                  const SizedBox(height: 4),
-                  Text(
-                    [
-                      '${dish.servings} servings',
-                      if (dish.ingredients.isNotEmpty)
-                        '${dish.ingredients.length} ingredients'
-                      else
-                        'No ingredients yet',
-                    ].join(' · '),
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                  if (dish.tags.isNotEmpty) ...[
-                    const SizedBox(height: 8),
-                    Wrap(
-                      spacing: 6,
-                      runSpacing: 4,
-                      children: [
-                        for (final tag in dish.tags.take(3))
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 3,
-                            ),
-                            decoration: BoxDecoration(
-                              color: theme.colorScheme.secondaryContainer,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Text(
-                              '#$tag',
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                color: theme.colorScheme.onSecondaryContainer,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

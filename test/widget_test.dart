@@ -13,16 +13,14 @@ void main() {
     expect(find.text('Tomato Egg Soup (西红柿蛋汤)'), findsOneWidget);
     expect(find.text('Add Dish'), findsOneWidget);
 
-    // Cycle through all 3 display modes: large cards -> 2-column grid -> list -> large cards.
-    await tester.tap(find.byTooltip('Switch to 2-column grid'));
-    await tester.pumpAndSettle();
+    // Toggle between 2-column grid (default) and compact list view.
     expect(find.byTooltip('Switch to list view'), findsOneWidget);
     await tester.tap(find.byTooltip('Switch to list view'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Switch to large cards'), findsOneWidget);
-    await tester.tap(find.byTooltip('Switch to large cards'));
+    expect(find.byTooltip('Switch to grid view'), findsOneWidget);
+    await tester.tap(find.byTooltip('Switch to grid view'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Switch to 2-column grid'), findsOneWidget);
+    expect(find.byTooltip('Switch to list view'), findsOneWidget);
 
     // Switch to Plan tab and open Events segment.
     await tester.tap(find.text('Plan'));
