@@ -308,7 +308,7 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
                         controller: _prepCtrl,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Prep time',
+                          labelText: 'Prep (optional)',
                           suffixText: 'min',
                           border: OutlineInputBorder(),
                           isDense: true,
@@ -321,7 +321,7 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
                         controller: _cookCtrl,
                         keyboardType: TextInputType.number,
                         decoration: const InputDecoration(
-                          labelText: 'Cook time',
+                          labelText: 'Cook (optional)',
                           suffixText: 'min',
                           border: OutlineInputBorder(),
                           isDense: true,
