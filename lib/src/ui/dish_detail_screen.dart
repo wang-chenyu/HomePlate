@@ -5,6 +5,7 @@ import '../domain/unit_engine.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import 'dish_editor_screen.dart';
 import 'recipes_screen.dart';
 
 class DishDetailScreen extends ConsumerStatefulWidget {
@@ -266,11 +267,11 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
   }
 
   void _showEditDishSheet(BuildContext context, Dish dish) {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => AddDishSheet(existingDish: dish),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => DishEditorScreen(existingDish: dish),
+      ),
     );
   }
 

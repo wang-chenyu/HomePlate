@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import 'src/ui/dish_detail_screen.dart';
+import 'src/ui/dish_editor_screen.dart';
 import 'src/ui/plan_screen.dart';
 import 'src/ui/recipes_screen.dart';
 import 'src/ui/settings_screen.dart';
@@ -57,11 +57,11 @@ class _HomeShellState extends State<_HomeShell> {
   ];
 
   void _openAddDish() {
-    showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (_) => const AddDishSheet(),
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        fullscreenDialog: true,
+        builder: (_) => const DishEditorScreen(),
+      ),
     );
   }
 
