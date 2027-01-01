@@ -108,12 +108,38 @@ class _PlanEntryCard extends StatelessWidget {
   final AppState state;
   final AppStateNotifier notifier;
 
+  String _formatPlanDate(DateTime d) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final target = DateTime(d.year, d.month, d.day);
+    final diff = target.difference(today).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Tomorrow';
+    if (diff == -1) return 'Yesterday';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[d.month - 1]} ${d.day}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final dish = state.dishesById[entry.dishId];
     if (dish == null) return const SizedBox.shrink();
 
     final subtitle = [
+      if (entry.date != null) _formatPlanDate(entry.date!),
       if (entry.mealSlot != null) entry.mealSlot!,
       entry.course.label,
       '${entry.servings.toStringAsFixed(entry.servings == entry.servings.roundToDouble() ? 0 : 1)} srv',

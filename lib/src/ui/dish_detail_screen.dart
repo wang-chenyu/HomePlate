@@ -48,7 +48,11 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
           ),
           PopupMenuButton<String>(
             onSelected: (value) {
-              if (value == 'plan') {
+              if (value == 'schedule') {
+                _showScheduleSheet(context, dish);
+              } else if (value == 'event') {
+                _showAddToEventSheet(context, dish);
+              } else if (value == 'plan') {
                 notifier.addToPlan(dish.id);
                 ScaffoldMessenger.of(context).showSnackBar(
                   SnackBar(content: Text('Added "${dish.name}" to To Cook.')),
@@ -64,6 +68,8 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
               }
             },
             itemBuilder: (_) => const [
+              PopupMenuItem(value: 'schedule', child: Text('Schedule Meal')),
+              PopupMenuItem(value: 'event', child: Text('Add to Event')),
               PopupMenuItem(value: 'plan', child: Text('Add to To Cook')),
               PopupMenuItem(value: 'duplicate', child: Text('Duplicate')),
               PopupMenuItem(value: 'delete', child: Text('Delete')),
@@ -189,7 +195,27 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
             ),
           const SizedBox(height: 24),
 
-          FilledButton.icon(
+          Row(
+            children: [
+              Expanded(
+                child: FilledButton.icon(
+                  onPressed: () => _showScheduleSheet(context, dish),
+                  icon: const Icon(Icons.calendar_today, size: 18),
+                  label: const Text('Schedule'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: FilledButton.tonalIcon(
+                  onPressed: () => _showAddToEventSheet(context, dish),
+                  icon: const Icon(Icons.celebration_outlined, size: 18),
+                  label: const Text('To Event'),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
             onPressed: () {
               notifier.addToPlan(dish.id);
               ScaffoldMessenger.of(context).showSnackBar(
@@ -204,12 +230,241 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
     );
   }
 
+  void _showScheduleSheet(BuildContext context, Dish dish) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _ScheduleDishSheet(dish: dish),
+    );
+  }
+
+  void _showAddToEventSheet(BuildContext context, Dish dish) {
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => _AddToEventSheet(dish: dish),
+    );
+  }
+
   String _formatIngredientQty(DishIngredient ing, double scale) {
     if (ing.quantity == null) return 'to taste';
     final rounded = UnitEngine.roundForCooking(ing.quantity! * scale, ing.unit);
     final numStr = UnitEngine.formatQuantity(rounded, unit: ing.unit);
     final unit = UnitEngine.normalizeUnit(ing.unit);
     return unit == null ? numStr : '$numStr $unit';
+  }
+}
+
+class _ScheduleDishSheet extends ConsumerStatefulWidget {
+  const _ScheduleDishSheet({required this.dish});
+
+  final Dish dish;
+
+  @override
+  ConsumerState<_ScheduleDishSheet> createState() => _ScheduleDishSheetState();
+}
+
+class _ScheduleDishSheetState extends ConsumerState<_ScheduleDishSheet> {
+  DateTime _selectedDate = DateTime.now();
+  String _selectedSlot = MealSlot.dinner.label;
+
+  DateTime _dayOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+  String _dateLabel(DateTime d) {
+    final today = _dayOnly(DateTime.now());
+    final target = _dayOnly(d);
+    final diff = target.difference(today).inDays;
+    if (diff == 0) return 'Today';
+    if (diff == 1) return 'Tomorrow';
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[d.month - 1]} ${d.day}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final today = _dayOnly(DateTime.now());
+    final tomorrow = today.add(const Duration(days: 1));
+    final isToday = _dayOnly(_selectedDate) == today;
+    final isTomorrow = _dayOnly(_selectedDate) == tomorrow;
+    final slots = ref.watch(appStateProvider).settings.mealSlots;
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Schedule "${widget.dish.name}"',
+            style: Theme.of(context).textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          Text('Day', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Today'),
+                selected: isToday,
+                onSelected: (_) => setState(() => _selectedDate = today),
+              ),
+              ChoiceChip(
+                label: const Text('Tomorrow'),
+                selected: isTomorrow,
+                onSelected: (_) => setState(() => _selectedDate = tomorrow),
+              ),
+              ActionChip(
+                avatar: const Icon(Icons.calendar_today, size: 16),
+                label: Text(
+                  (!isToday && !isTomorrow)
+                      ? _dateLabel(_selectedDate)
+                      : 'Pick date',
+                ),
+                onPressed: () async {
+                  final picked = await showDatePicker(
+                    context: context,
+                    initialDate: _selectedDate,
+                    firstDate: today,
+                    lastDate: today.add(const Duration(days: 365)),
+                  );
+                  if (picked != null) {
+                    setState(() => _selectedDate = picked);
+                  }
+                },
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('Meal slot', style: Theme.of(context).textTheme.labelLarge),
+          const SizedBox(height: 6),
+          Wrap(
+            spacing: 8,
+            children: [
+              for (final slot in slots)
+                ChoiceChip(
+                  label: Text(slot),
+                  selected: _selectedSlot == slot,
+                  onSelected: (_) => setState(() => _selectedSlot = slot),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+          FilledButton(
+            onPressed: () {
+              ref.read(appStateProvider.notifier).addToPlan(
+                widget.dish.id,
+                date: _dayOnly(_selectedDate),
+                mealSlot: _selectedSlot,
+              );
+              Navigator.of(context).pop();
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: Text(
+                    'Scheduled "${widget.dish.name}" for ${_dateLabel(_selectedDate)} $_selectedSlot.',
+                  ),
+                ),
+              );
+            },
+            child: const Text('Add to Scheduled Meals'),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AddToEventSheet extends ConsumerWidget {
+  const _AddToEventSheet({required this.dish});
+
+  final Dish dish;
+
+  String _formatDate(DateTime dt) {
+    const months = [
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec',
+    ];
+    return '${months[dt.month - 1]} ${dt.day}';
+  }
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(appStateProvider);
+    final notifier = ref.read(appStateProvider.notifier);
+    final now = DateTime.now();
+    final upcoming = state.events
+        .where((e) => !e.serveAt.isBefore(now))
+        .toList()
+      ..sort((a, b) => a.serveAt.compareTo(b.serveAt));
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            'Add "${dish.name}" to Event',
+            style: Theme.of(context).textTheme.titleLarge,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          const SizedBox(height: 12),
+          if (upcoming.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Text(
+                'No upcoming events yet. Create one from Plan → Events.',
+                textAlign: TextAlign.center,
+              ),
+            )
+          else
+            for (final ev in upcoming)
+              ListTile(
+                leading: const Icon(Icons.celebration_outlined),
+                title: Text(ev.name),
+                subtitle: Text(
+                  '${_formatDate(ev.serveAt)} · ${ev.guestCount} people · ${ev.dishes.length} dishes',
+                ),
+                trailing: const Icon(Icons.add_circle_outline),
+                onTap: () {
+                  notifier.addDishToEvent(ev.id, dish.id);
+                  Navigator.of(context).pop();
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Added "${dish.name}" to "${ev.name}".'),
+                    ),
+                  );
+                },
+              ),
+        ],
+      ),
+    );
   }
 }
 
