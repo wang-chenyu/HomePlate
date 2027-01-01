@@ -13,14 +13,15 @@ void main() {
     expect(find.text('Tomato Egg Soup (西红柿蛋汤)'), findsOneWidget);
     expect(find.byTooltip('Add Dish'), findsOneWidget);
 
-    // Toggle between 2-column grid (default) and compact list view.
-    expect(find.byTooltip('Switch to list view'), findsOneWidget);
-    await tester.tap(find.byTooltip('Switch to list view'));
+    // Toggle between 2-column grid (default) and compact list view via overflow menu.
+    await tester.tap(find.byTooltip('More options'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Switch to grid view'), findsOneWidget);
-    await tester.tap(find.byTooltip('Switch to grid view'));
+    await tester.tap(find.text('List view'));
     await tester.pumpAndSettle();
-    expect(find.byTooltip('Switch to list view'), findsOneWidget);
+    await tester.tap(find.byTooltip('More options'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Grid view'));
+    await tester.pumpAndSettle();
 
     // Switch to Plan tab and open Events segment.
     await tester.tap(find.text('Plan'));

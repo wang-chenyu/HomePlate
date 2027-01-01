@@ -10,72 +10,100 @@ import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
 import 'liquid_glass.dart';
 
-class RecipesScreen extends ConsumerStatefulWidget {
+enum RecipeViewMode {
+  twoColumnGrid,
+  list;
+
+  RecipeViewMode get next =>
+      this == RecipeViewMode.twoColumnGrid
+          ? RecipeViewMode.list
+          : RecipeViewMode.twoColumnGrid;
+}
+
+/// Shared UI controls for the Recipes tab so the AppBar overflow menu
+/// can toggle view mode and multi-select without crowding the body.
+class RecipesUiState {
+  const RecipesUiState({
+    this.viewMode = RecipeViewMode.twoColumnGrid,
+    this.selectionMode = false,
+    this.selectedIds = const {},
+  });
+
+  final RecipeViewMode viewMode;
+  final bool selectionMode;
+  final Set<String> selectedIds;
+
+  RecipesUiState copyWith({
+    RecipeViewMode? viewMode,
+    bool? selectionMode,
+    Set<String>? selectedIds,
+  }) => RecipesUiState(
+    viewMode: viewMode ?? this.viewMode,
+    selectionMode: selectionMode ?? this.selectionMode,
+    selectedIds: selectedIds ?? this.selectedIds,
+  );
+}
+
+final recipesUiProvider =
+    NotifierProvider<RecipesUiNotifier, RecipesUiState>(RecipesUiNotifier.new);
+
+class RecipesUiNotifier extends Notifier<RecipesUiState> {
+  @override
+  RecipesUiState build() => const RecipesUiState();
+
+  void toggleViewMode() {
+    state = state.copyWith(viewMode: state.viewMode.next);
+  }
+
+  void setSelectionMode(bool active) {
+    state = state.copyWith(
+      selectionMode: active,
+      selectedIds: active ? state.selectedIds : const {},
+    );
+  }
+
+  void toggleSelected(String dishId) {
+    final next = Set<String>.from(state.selectedIds);
+    if (next.contains(dishId)) {
+      next.remove(dishId);
+      state = state.copyWith(
+        selectedIds: next,
+        selectionMode: next.isNotEmpty,
+      );
+    } else {
+      next.add(dishId);
+      state = state.copyWith(selectedIds: next, selectionMode: true);
+    }
+  }
+
+  void selectAll(Iterable<String> ids) {
+    state = state.copyWith(selectedIds: ids.toSet(), selectionMode: true);
+  }
+
+  void clearSelection() {
+    state = state.copyWith(selectedIds: const {}, selectionMode: false);
+  }
+}
+
+class RecipesScreen extends ConsumerWidget {
   const RecipesScreen({super.key});
 
   @override
-  ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
-}
-
-enum _RecipeViewMode {
-  twoColumnGrid(
-    nextTooltip: 'Switch to list view',
-    nextIcon: Icons.view_list_outlined,
-  ),
-  list(
-    nextTooltip: 'Switch to grid view',
-    nextIcon: Icons.grid_view_outlined,
-  );
-
-  const _RecipeViewMode({
-    required this.nextTooltip,
-    required this.nextIcon,
-  });
-
-  final String nextTooltip;
-  final IconData nextIcon;
-
-  _RecipeViewMode get next =>
-      _RecipeViewMode.values[(index + 1) % _RecipeViewMode.values.length];
-}
-
-class _RecipesScreenState extends ConsumerState<RecipesScreen> {
-  _RecipeViewMode _viewMode = _RecipeViewMode.twoColumnGrid;
-  bool _selectionMode = false;
-  final Set<String> _selectedIds = {};
-
-  void _toggleSelection(String dishId) {
-    setState(() {
-      if (_selectedIds.contains(dishId)) {
-        _selectedIds.remove(dishId);
-        if (_selectedIds.isEmpty) _selectionMode = false;
-      } else {
-        _selectionMode = true;
-        _selectedIds.add(dishId);
-      }
-    });
-  }
-
-  void _exitSelection() {
-    setState(() {
-      _selectionMode = false;
-      _selectedIds.clear();
-    });
-  }
-
-  @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(appStateProvider);
     final notifier = ref.read(appStateProvider.notifier);
+    final ui = ref.watch(recipesUiProvider);
+    final uiNotifier = ref.read(recipesUiProvider.notifier);
     final dishes = state.filteredDishes;
     final filter = state.filter;
+    final theme = Theme.of(context);
 
     return Column(
       children: [
+        // Clean single-row search bar + Filters button
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 6, 16, 8),
           child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
                 child: SizedBox(
@@ -84,48 +112,23 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     onChanged: (q) => notifier.updateFilter(query: q),
                     textAlignVertical: TextAlignVertical.center,
                     decoration: InputDecoration(
-                      hintText: 'Search dishes, ingredients (e.g., 豆腐)',
-                      prefixIcon: const Icon(Icons.search),
+                      hintText: 'Search dishes or ingredients...',
+                      prefixIcon: const Icon(Icons.search, size: 20),
                       prefixIconConstraints: const BoxConstraints(
-                        minWidth: 44,
+                        minWidth: 42,
                         minHeight: 44,
                       ),
-                      suffixIcon: PopupMenuButton<DishSort>(
-                        icon: const Icon(Icons.sort),
-                        tooltip: 'Sort',
-                        padding: EdgeInsets.zero,
-                        constraints: const BoxConstraints(
-                          minWidth: 44,
-                          minHeight: 44,
-                        ),
-                        initialValue: filter.sort,
-                        onSelected: (sort) => notifier.updateFilter(sort: sort),
-                        itemBuilder: (_) => const [
-                          PopupMenuItem(
-                            value: DishSort.recentlyAdded,
-                            child: Text('Recently Added'),
-                          ),
-                          PopupMenuItem(
-                            value: DishSort.recentlyCooked,
-                            child: Text('Recently Cooked'),
-                          ),
-                          PopupMenuItem(
-                            value: DishSort.mostCooked,
-                            child: Text('Most Cooked'),
-                          ),
-                          PopupMenuItem(
-                            value: DishSort.alphabetical,
-                            child: Text('A–Z'),
-                          ),
-                          PopupMenuItem(
-                            value: DishSort.rating,
-                            child: Text('Highest Rated'),
-                          ),
-                        ],
-                      ),
-                      contentPadding: EdgeInsets.zero,
+                      contentPadding: const EdgeInsets.only(right: 12),
                       border: OutlineInputBorder(
                         borderRadius: BorderRadius.circular(22),
+                      ),
+                      enabledBorder: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                        borderSide: BorderSide(
+                          color: theme.brightness == Brightness.dark
+                              ? Colors.white.withValues(alpha: 0.16)
+                              : Colors.white.withValues(alpha: 0.85),
+                        ),
                       ),
                     ),
                   ),
@@ -135,160 +138,133 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
               SizedBox(
                 width: 44,
                 height: 44,
-                child: IconButton.filledTonal(
-                  tooltip: _selectionMode
-                      ? 'Exit multi-select'
-                      : 'Select multiple dishes',
-                  padding: EdgeInsets.zero,
-                  onPressed: () {
-                    if (_selectionMode) {
-                      _exitSelection();
-                    } else {
-                      setState(() => _selectionMode = true);
-                    }
-                  },
-                  icon: Icon(
-                    _selectionMode ? Icons.close : Icons.checklist_outlined,
+                child: Badge(
+                  isLabelVisible: filter.activeCount > 0,
+                  label: Text('${filter.activeCount}'),
+                  child: IconButton.filledTonal(
+                    tooltip: 'Filters & Sort',
+                    padding: EdgeInsets.zero,
+                    onPressed: () => _showAllFiltersSheet(context),
+                    icon: const Icon(Icons.tune, size: 20),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
-              SizedBox(
-                width: 44,
-                height: 44,
-                child: IconButton.filledTonal(
-                  tooltip: _viewMode.nextTooltip,
-                  padding: EdgeInsets.zero,
-                  onPressed: () =>
-                      setState(() => _viewMode = _viewMode.next),
-                  icon: Icon(_viewMode.nextIcon),
-                ),
-              ),
             ],
           ),
         ),
-        SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16),
-            children: [
-              ActionChip(
-                avatar: const Icon(Icons.tune, size: 16),
-                label: Text(
-                  filter.activeCount > 0
-                      ? 'Filters (${filter.activeCount})'
-                      : 'Filters',
-                ),
-                onPressed: () => _showAllFiltersSheet(context),
+
+        // Show compact active-filter pills only when filters are applied
+        if (filter.activeCount > 0)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: SizedBox(
+              height: 34,
+              child: ListView(
+                scrollDirection: Axis.horizontal,
+                children: [
+                  ActionChip(
+                    visualDensity: VisualDensity.compact,
+                    label: const Text('Clear'),
+                    onPressed: notifier.clearFilters,
+                  ),
+                  if (filter.favoritesOnly) ...[
+                    const SizedBox(width: 6),
+                    InputChip(
+                      visualDensity: VisualDensity.compact,
+                      label: const Text('Favorites'),
+                      onDeleted: () =>
+                          notifier.updateFilter(favoritesOnly: false),
+                    ),
+                  ],
+                  if (filter.maxTotalMinutes != null) ...[
+                    const SizedBox(width: 6),
+                    InputChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('≤ ${filter.maxTotalMinutes} min'),
+                      onDeleted: () =>
+                          notifier.updateFilter(clearMaxTime: true),
+                    ),
+                  ],
+                  for (final course in filter.courses) ...[
+                    const SizedBox(width: 6),
+                    InputChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text(course.label),
+                      onDeleted: () {
+                        final next = Set<Course>.from(filter.courses)
+                          ..remove(course);
+                        notifier.updateFilter(courses: next);
+                      },
+                    ),
+                  ],
+                  for (final tag in filter.tags) ...[
+                    const SizedBox(width: 6),
+                    InputChip(
+                      visualDensity: VisualDensity.compact,
+                      label: Text('#$tag'),
+                      onDeleted: () {
+                        final next = Set<String>.from(filter.tags)
+                          ..remove(tag);
+                        notifier.updateFilter(tags: next);
+                      },
+                    ),
+                  ],
+                ],
               ),
-              if (filter.activeCount > 0) ...[
-                const SizedBox(width: 8),
-                ActionChip(
-                  avatar: const Icon(Icons.close, size: 16),
-                  label: const Text('Clear'),
-                  onPressed: notifier.clearFilters,
-                ),
-              ],
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('Favorites'),
-                selected: filter.favoritesOnly,
-                onSelected: (v) => notifier.updateFilter(favoritesOnly: v),
-              ),
-              const SizedBox(width: 8),
-              FilterChip(
-                label: const Text('≤ 30 min'),
-                selected: filter.maxTotalMinutes == 30,
-                onSelected: (v) => notifier.updateFilter(
-                  maxTotalMinutes: v ? 30 : null,
-                  clearMaxTime: !v,
-                ),
-              ),
-              for (final course in filter.courses) ...[
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: Text(course.label),
-                  selected: true,
-                  onSelected: (_) {
-                    final next = Set<Course>.from(filter.courses)
-                      ..remove(course);
-                    notifier.updateFilter(courses: next);
-                  },
-                ),
-              ],
-              for (final tag in state.allTags.toList()..sort()) ...[
-                const SizedBox(width: 8),
-                FilterChip(
-                  label: Text('#$tag'),
-                  selected: filter.tags.contains(tag),
-                  onSelected: (selected) {
-                    final next = Set<String>.from(filter.tags);
-                    if (selected) {
-                      next.add(tag);
-                    } else {
-                      next.remove(tag);
-                    }
-                    notifier.updateFilter(tags: next);
-                  },
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
-          child: Row(
-            children: [
-              Text(
-                _selectionMode
-                    ? '${_selectedIds.length} selected'
-                    : (filter.activeCount > 0 || filter.query.trim().isNotEmpty
-                          ? '${dishes.length} of ${state.dishes.length} dishes'
-                          : '${state.dishes.length} ${state.dishes.length == 1 ? 'dish' : 'dishes'}'),
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: _selectionMode
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).colorScheme.onSurfaceVariant,
-                  fontWeight: _selectionMode ? FontWeight.w600 : null,
+
+        // Selection bar (only visible in multi-select mode)
+        if (ui.selectionMode)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 6),
+            child: Row(
+              children: [
+                Text(
+                  '${ui.selectedIds.length} selected',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.primary,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const Spacer(),
-              if (_selectionMode) ...[
+                const Spacer(),
                 TextButton(
                   style: TextButton.styleFrom(
                     visualDensity: VisualDensity.compact,
-                    padding: const EdgeInsets.symmetric(horizontal: 8),
                   ),
                   onPressed: () {
-                    setState(() {
-                      if (_selectedIds.length == dishes.length) {
-                        _selectedIds.clear();
-                      } else {
-                        _selectedIds
-                          ..clear()
-                          ..addAll(dishes.map((d) => d.id));
-                      }
-                    });
+                    if (ui.selectedIds.length == dishes.length) {
+                      uiNotifier.selectAll(const []);
+                    } else {
+                      uiNotifier.selectAll(dishes.map((d) => d.id));
+                    }
                   },
                   child: Text(
-                    _selectedIds.length == dishes.length && dishes.isNotEmpty
+                    ui.selectedIds.length == dishes.length && dishes.isNotEmpty
                         ? 'Clear'
                         : 'Select all',
                   ),
                 ),
+                TextButton(
+                  style: TextButton.styleFrom(
+                    visualDensity: VisualDensity.compact,
+                  ),
+                  onPressed: uiNotifier.clearSelection,
+                  child: const Text('Done'),
+                ),
               ],
-            ],
+            ),
           ),
-        ),
+
+        // Dishes grid / list
         Expanded(
           child: dishes.isEmpty
               ? const Center(
                   child: Text('No matching dishes. Tap + to record one!'),
                 )
-              : switch (_viewMode) {
-                  _RecipeViewMode.twoColumnGrid => GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+              : switch (ui.viewMode) {
+                  RecipeViewMode.twoColumnGrid => GridView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: 2,
@@ -299,34 +275,32 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
-                      final isSelected = _selectedIds.contains(dish.id);
                       return _DishGridCard(
                         dish: dish,
-                        selectionMode: _selectionMode,
-                        isSelected: isSelected,
-                        onTap: () => _selectionMode
-                            ? _toggleSelection(dish.id)
+                        selectionMode: ui.selectionMode,
+                        isSelected: ui.selectedIds.contains(dish.id),
+                        onTap: () => ui.selectionMode
+                            ? uiNotifier.toggleSelected(dish.id)
                             : _openDetail(context, dish.id),
-                        onLongPress: () => _toggleSelection(dish.id),
+                        onLongPress: () => uiNotifier.toggleSelected(dish.id),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(dish.id),
                       );
                     },
                   ),
-                  _RecipeViewMode.list => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 110),
+                  RecipeViewMode.list => ListView.builder(
+                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
                     itemCount: dishes.length,
                     itemBuilder: (context, index) {
                       final dish = dishes[index];
-                      final isSelected = _selectedIds.contains(dish.id);
                       return _CompactDishTile(
                         dish: dish,
-                        selectionMode: _selectionMode,
-                        isSelected: isSelected,
-                        onTap: () => _selectionMode
-                            ? _toggleSelection(dish.id)
+                        selectionMode: ui.selectionMode,
+                        isSelected: ui.selectedIds.contains(dish.id),
+                        onTap: () => ui.selectionMode
+                            ? uiNotifier.toggleSelected(dish.id)
                             : _openDetail(context, dish.id),
-                        onLongPress: () => _toggleSelection(dish.id),
+                        onLongPress: () => uiNotifier.toggleSelected(dish.id),
                         onToggleFavorite: () =>
                             notifier.toggleFavorite(dish.id),
                       );
@@ -334,7 +308,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   ),
                 },
         ),
-        if (_selectionMode && _selectedIds.isNotEmpty)
+
+        // Floating glass batch action bar (multi-select)
+        if (ui.selectionMode && ui.selectedIds.isNotEmpty)
           Padding(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 98),
             child: GlassSurface(
@@ -347,8 +323,11 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                 children: [
                   Expanded(
                     child: FilledButton.icon(
-                      onPressed: () =>
-                          _showBatchScheduleSheet(context, notifier),
+                      onPressed: () => _showBatchScheduleSheet(
+                        context,
+                        ui.selectedIds.toList(),
+                        uiNotifier.clearSelection,
+                      ),
                       icon: const Icon(Icons.calendar_today, size: 16),
                       label: const Text('Schedule'),
                     ),
@@ -356,8 +335,13 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   const SizedBox(width: 8),
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: () =>
-                          _showBatchEventSheet(context, state, notifier),
+                      onPressed: () => _showBatchEventSheet(
+                        context,
+                        state,
+                        notifier,
+                        ui.selectedIds.toList(),
+                        uiNotifier.clearSelection,
+                      ),
                       icon: const Icon(Icons.celebration_outlined, size: 16),
                       label: const Text('Event'),
                     ),
@@ -366,17 +350,17 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       onPressed: () {
-                        final count = _selectedIds.length;
-                        for (final id in _selectedIds) {
+                        final ids = ui.selectedIds.toList();
+                        for (final id in ids) {
                           notifier.addToPlan(id);
                         }
-                        _exitSelection();
+                        uiNotifier.clearSelection();
                         ScaffoldMessenger.of(context).showSnackBar(
                           SnackBar(
                             content: Text(
-                              count == 1
+                              ids.length == 1
                                   ? 'Added 1 dish to To Cook.'
-                                  : 'Added $count dishes to To Cook.',
+                                  : 'Added ${ids.length} dishes to To Cook.',
                             ),
                           ),
                         );
@@ -412,16 +396,13 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
 
   void _showBatchScheduleSheet(
     BuildContext context,
-    AppStateNotifier notifier,
+    List<String> ids,
+    VoidCallback onDone,
   ) {
-    final ids = List<String>.from(_selectedIds);
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
-      builder: (_) => _BatchScheduleSheet(
-        dishIds: ids,
-        onDone: _exitSelection,
-      ),
+      builder: (_) => _BatchScheduleSheet(dishIds: ids, onDone: onDone),
     );
   }
 
@@ -429,8 +410,9 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     BuildContext context,
     AppState state,
     AppStateNotifier notifier,
+    List<String> ids,
+    VoidCallback onDone,
   ) {
-    final ids = List<String>.from(_selectedIds);
     final now = DateTime.now();
     final upcoming = state.events
         .where((e) => !e.serveAt.isBefore(now))
@@ -476,7 +458,7 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                       notifier.addDishToEvent(ev.id, id);
                     }
                     Navigator.of(sheetContext).pop();
-                    _exitSelection();
+                    onDone();
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
                         content: Text(
@@ -491,6 +473,173 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             const SizedBox(height: 8),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _AllFiltersSheet extends ConsumerWidget {
+  const _AllFiltersSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(appStateProvider);
+    final notifier = ref.read(appStateProvider.notifier);
+    final filter = state.filter;
+    final allTags = state.allTags.toList()..sort();
+    final matchCount = state.filteredDishes.length;
+    final theme = Theme.of(context);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.72,
+      minChildSize: 0.45,
+      maxChildSize: 0.92,
+      expand: false,
+      builder: (context, scrollController) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+            child: Row(
+              children: [
+                Text('Filters & Sort', style: theme.textTheme.titleLarge),
+                const Spacer(),
+                TextButton(
+                  onPressed: filter.activeCount > 0
+                      ? notifier.clearFilters
+                      : null,
+                  child: const Text('Clear all'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Sort by', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final option in const [
+                      (DishSort.recentlyAdded, 'Recently Added'),
+                      (DishSort.recentlyCooked, 'Recently Cooked'),
+                      (DishSort.mostCooked, 'Most Cooked'),
+                      (DishSort.alphabetical, 'A–Z'),
+                      (DishSort.rating, 'Highest Rated'),
+                    ])
+                      ChoiceChip(
+                        label: Text(option.$2),
+                        selected: filter.sort == option.$1,
+                        onSelected: (_) =>
+                            notifier.updateFilter(sort: option.$1),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text('Quick', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilterChip(
+                      label: const Text('Favorites'),
+                      selected: filter.favoritesOnly,
+                      onSelected: (v) =>
+                          notifier.updateFilter(favoritesOnly: v),
+                    ),
+                    FilterChip(
+                      label: const Text('≤ 30 min'),
+                      selected: filter.maxTotalMinutes == 30,
+                      onSelected: (v) => notifier.updateFilter(
+                        maxTotalMinutes: v ? 30 : null,
+                        clearMaxTime: !v,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text('Course', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final course in Course.values)
+                      FilterChip(
+                        label: Text(course.label),
+                        selected: filter.courses.contains(course),
+                        onSelected: (selected) {
+                          final next = Set<Course>.from(filter.courses);
+                          if (selected) {
+                            next.add(course);
+                          } else {
+                            next.remove(course);
+                          }
+                          notifier.updateFilter(courses: next);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 18),
+                Text(
+                  'Tags (${allTags.length})',
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                if (allTags.isEmpty)
+                  Text(
+                    'No tags yet. Add tags in Settings → Manage tags.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in allTags)
+                        FilterChip(
+                          label: Text('#$tag'),
+                          selected: filter.tags.contains(tag),
+                          onSelected: (selected) {
+                            final next = Set<String>.from(filter.tags);
+                            if (selected) {
+                              next.add(tag);
+                            } else {
+                              next.remove(tag);
+                            }
+                            notifier.updateFilter(tags: next);
+                          },
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          SafeArea(
+            top: false,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+              child: SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () => Navigator.of(context).pop(),
+                  child: Text(
+                    matchCount == 1
+                        ? 'Show 1 dish'
+                        : 'Show $matchCount dishes',
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -614,151 +763,6 @@ class _BatchScheduleSheetState extends ConsumerState<_BatchScheduleSheet> {
   }
 }
 
-class _AllFiltersSheet extends ConsumerWidget {
-  const _AllFiltersSheet();
-
-  @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final state = ref.watch(appStateProvider);
-    final notifier = ref.read(appStateProvider.notifier);
-    final filter = state.filter;
-    final allTags = state.allTags.toList()..sort();
-    final matchCount = state.filteredDishes.length;
-    final theme = Theme.of(context);
-
-    return DraggableScrollableSheet(
-      initialChildSize: 0.65,
-      minChildSize: 0.4,
-      maxChildSize: 0.9,
-      expand: false,
-      builder: (context, scrollController) => Column(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
-            child: Row(
-              children: [
-                Text(
-                  'Filter Recipes',
-                  style: theme.textTheme.titleLarge,
-                ),
-                const Spacer(),
-                TextButton(
-                  onPressed: filter.activeCount > 0
-                      ? notifier.clearFilters
-                      : null,
-                  child: const Text('Clear all'),
-                ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-          Expanded(
-            child: ListView(
-              controller: scrollController,
-              padding: const EdgeInsets.all(16),
-              children: [
-                Text('Quick', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    FilterChip(
-                      label: const Text('Favorites'),
-                      selected: filter.favoritesOnly,
-                      onSelected: (v) =>
-                          notifier.updateFilter(favoritesOnly: v),
-                    ),
-                    FilterChip(
-                      label: const Text('≤ 30 min'),
-                      selected: filter.maxTotalMinutes == 30,
-                      onSelected: (v) => notifier.updateFilter(
-                        maxTotalMinutes: v ? 30 : null,
-                        clearMaxTime: !v,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text('Course', style: theme.textTheme.titleSmall),
-                const SizedBox(height: 8),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
-                  children: [
-                    for (final course in Course.values)
-                      FilterChip(
-                        label: Text(course.label),
-                        selected: filter.courses.contains(course),
-                        onSelected: (selected) {
-                          final next = Set<Course>.from(filter.courses);
-                          if (selected) {
-                            next.add(course);
-                          } else {
-                            next.remove(course);
-                          }
-                          notifier.updateFilter(courses: next);
-                        },
-                      ),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  'Tags (${allTags.length})',
-                  style: theme.textTheme.titleSmall,
-                ),
-                const SizedBox(height: 8),
-                if (allTags.isEmpty)
-                  Text(
-                    'No tags yet. Add tags in Settings → Manage tags.',
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  )
-                else
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final tag in allTags)
-                        FilterChip(
-                          label: Text('#$tag'),
-                          selected: filter.tags.contains(tag),
-                          onSelected: (selected) {
-                            final next = Set<String>.from(filter.tags);
-                            if (selected) {
-                              next.add(tag);
-                            } else {
-                              next.remove(tag);
-                            }
-                            notifier.updateFilter(tags: next);
-                          },
-                        ),
-                    ],
-                  ),
-              ],
-            ),
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
-            child: SizedBox(
-              width: double.infinity,
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                child: Text(
-                  matchCount == 1
-                      ? 'Show 1 dish'
-                      : 'Show $matchCount dishes',
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _DishGridCard extends StatelessWidget {
   const _DishGridCard({
     required this.dish,
@@ -783,12 +787,15 @@ class _DishGridCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      elevation: isSelected ? 3 : 1,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(20),
         side: isSelected
             ? BorderSide(color: theme.colorScheme.primary, width: 2.5)
-            : BorderSide.none,
+            : BorderSide(
+                color: theme.brightness == Brightness.dark
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : Colors.white.withValues(alpha: 0.85),
+              ),
       ),
       child: InkWell(
         onTap: onTap,
@@ -797,7 +804,7 @@ class _DishGridCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             SizedBox(
-              height: 132,
+              height: 136,
               width: double.infinity,
               child: Stack(
                 fit: StackFit.expand,
@@ -973,35 +980,30 @@ class _OverlayPill extends StatelessWidget {
   const _OverlayPill({
     required this.label,
     this.icon,
-    this.backgroundColor,
-    this.foregroundColor,
   });
 
   final String label;
   final IconData? icon;
-  final Color? backgroundColor;
-  final Color? foregroundColor;
 
   @override
   Widget build(BuildContext context) {
-    final fg = foregroundColor ?? Colors.white;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
       decoration: BoxDecoration(
-        color: backgroundColor ?? Colors.black.withValues(alpha: 0.45),
+        color: Colors.black.withValues(alpha: 0.45),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           if (icon != null) ...[
-            Icon(icon, size: 14, color: fg),
+            Icon(icon, size: 14, color: Colors.white),
             const SizedBox(width: 4),
           ],
           Text(
             label,
             style: Theme.of(context).textTheme.labelMedium?.copyWith(
-              color: fg,
+              color: Colors.white,
               fontWeight: FontWeight.w600,
             ),
           ),

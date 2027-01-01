@@ -32,14 +32,14 @@ class HomePlateApp extends StatelessWidget {
   }
 }
 
-class _HomeShell extends StatefulWidget {
+class _HomeShell extends ConsumerStatefulWidget {
   const _HomeShell();
 
   @override
-  State<_HomeShell> createState() => _HomeShellState();
+  ConsumerState<_HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<_HomeShell> {
+class _HomeShellState extends ConsumerState<_HomeShell> {
   int _selectedIndex = 0;
 
   static const _titles = ['Recipes', 'Plan', 'Shopping', 'Settings'];
@@ -84,6 +84,9 @@ class _HomeShellState extends State<_HomeShell> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final recipesUi = ref.watch(recipesUiProvider);
+    final recipesUiNotifier = ref.read(recipesUiProvider.notifier);
+
     return Scaffold(
       extendBody: true,
       appBar: AppBar(
@@ -99,7 +102,62 @@ class _HomeShellState extends State<_HomeShell> {
         ),
         title: Text(_titles[_selectedIndex]),
         actions: [
-          if (_selectedIndex == 0)
+          if (_selectedIndex == 0) ...[
+            Padding(
+              padding: const EdgeInsets.only(right: 6),
+              child: GlassSurface(
+                borderRadius: BorderRadius.circular(22),
+                child: PopupMenuButton<String>(
+                  tooltip: 'More options',
+                  icon: const Icon(Icons.more_horiz),
+                  onSelected: (value) {
+                    if (value == 'view') {
+                      recipesUiNotifier.toggleViewMode();
+                    } else if (value == 'select') {
+                      recipesUiNotifier.setSelectionMode(
+                        !recipesUi.selectionMode,
+                      );
+                    }
+                  },
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'view',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          recipesUi.viewMode == RecipeViewMode.twoColumnGrid
+                              ? Icons.view_list_outlined
+                              : Icons.grid_view_outlined,
+                        ),
+                        title: Text(
+                          recipesUi.viewMode == RecipeViewMode.twoColumnGrid
+                              ? 'List view'
+                              : 'Grid view',
+                        ),
+                      ),
+                    ),
+                    PopupMenuItem(
+                      value: 'select',
+                      child: ListTile(
+                        dense: true,
+                        contentPadding: EdgeInsets.zero,
+                        leading: Icon(
+                          recipesUi.selectionMode
+                              ? Icons.close
+                              : Icons.checklist_outlined,
+                        ),
+                        title: Text(
+                          recipesUi.selectionMode
+                              ? 'Done selecting'
+                              : 'Select dishes',
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Padding(
               padding: const EdgeInsets.only(right: 12),
               child: GlassSurface(
@@ -112,6 +170,7 @@ class _HomeShellState extends State<_HomeShell> {
                 ),
               ),
             ),
+          ],
         ],
       ),
       body: _pages[_selectedIndex],
