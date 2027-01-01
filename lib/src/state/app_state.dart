@@ -174,6 +174,72 @@ class AppStateNotifier extends Notifier<AppState> {
     );
   }
 
+  void updateDish({
+    required String dishId,
+    required String name,
+    int servings = 2,
+    Course defaultCourse = Course.main,
+    int? prepMinutes,
+    int? cookMinutes,
+    String? notes,
+    List<String> tags = const [],
+    List<DishIngredient> ingredients = const [],
+    List<RecipeStep> steps = const [],
+  }) {
+    final existingDish = state.dishesById[dishId];
+    if (existingDish == null) return;
+    final now = DateTime.now();
+    final updatedIngredients = Map<String, Ingredient>.from(state.ingredients);
+
+    final linkedIngredients = ingredients.map((line) {
+      if (line.ingredientId.isNotEmpty &&
+          updatedIngredients.containsKey(line.ingredientId)) {
+        return line;
+      }
+      final existing = updatedIngredients.values.where(
+        (i) => i.name.toLowerCase() == line.name.trim().toLowerCase(),
+      );
+      if (existing.isNotEmpty) {
+        return line.copyWith(ingredientId: existing.first.id);
+      }
+      final id = _uuid.v4();
+      updatedIngredients[id] = Ingredient(
+        id: id,
+        name: line.name.trim(),
+        aisle: Aisle.other,
+      );
+      return line.copyWith(ingredientId: id);
+    }).toList();
+
+    final updated = Dish(
+      id: existingDish.id,
+      name: name.trim(),
+      servings: servings.clamp(1, 50),
+      defaultCourse: defaultCourse,
+      prepMinutes: prepMinutes,
+      cookMinutes: cookMinutes,
+      source: existingDish.source,
+      isFavorite: existingDish.isFavorite,
+      photoUrls: existingDish.photoUrls,
+      categoryIds: existingDish.categoryIds,
+      prepTasks: existingDish.prepTasks,
+      notes: notes?.trim().isEmpty ?? true ? null : notes!.trim(),
+      tags: tags,
+      ingredients: linkedIngredients,
+      steps: steps,
+      createdAt: existingDish.createdAt,
+      updatedAt: now,
+    );
+
+    final nextManaged = <String>{...state.managedTags, ...tags}.toList()..sort();
+
+    state = state.copyWith(
+      ingredients: updatedIngredients,
+      dishes: state.dishes.map((d) => d.id == dishId ? updated : d).toList(),
+      managedTags: nextManaged,
+    );
+  }
+
   // ---- Tags ----
 
   void addTag(String rawTag) {

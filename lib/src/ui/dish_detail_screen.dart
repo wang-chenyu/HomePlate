@@ -40,6 +40,11 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
         title: Text(dish.name),
         actions: [
           IconButton(
+            tooltip: 'Edit dish',
+            icon: const Icon(Icons.edit_outlined),
+            onPressed: () => _showEditDishSheet(context, dish),
+          ),
+          IconButton(
             icon: Icon(
               dish.isFavorite ? Icons.favorite : Icons.favorite_border,
               color: dish.isFavorite ? theme.colorScheme.error : null,
@@ -257,6 +262,15 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       isScrollControlled: true,
       showDragHandle: true,
       builder: (_) => _ManageDishTagsSheet(dishId: dish.id),
+    );
+  }
+
+  void _showEditDishSheet(BuildContext context, Dish dish) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => AddDishSheet(existingDish: dish),
     );
   }
 
@@ -588,9 +602,11 @@ class _ManageDishTagsSheetState extends ConsumerState<_ManageDishTagsSheet> {
   }
 }
 
-/// Quick-add modal for recording a dish in under 60 seconds.
+/// Quick-add / edit modal for recording or updating a dish.
 class AddDishSheet extends ConsumerStatefulWidget {
-  const AddDishSheet({super.key});
+  const AddDishSheet({super.key, this.existingDish});
+
+  final Dish? existingDish;
 
   @override
   ConsumerState<AddDishSheet> createState() => _AddDishSheetState();
@@ -598,6 +614,8 @@ class AddDishSheet extends ConsumerStatefulWidget {
 
 class _AddDishSheetState extends ConsumerState<AddDishSheet> {
   final _nameCtrl = TextEditingController();
+  final _prepCtrl = TextEditingController();
+  final _cookCtrl = TextEditingController();
   final _notesCtrl = TextEditingController();
   final _tagsCtrl = TextEditingController();
   final _ingredientsCtrl = TextEditingController();
@@ -605,15 +623,39 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
   int _servings = 3;
   Course _course = Course.main;
 
+  bool get _isEditing => widget.existingDish != null;
+
   @override
   void initState() {
     super.initState();
-    _servings = ref.read(appStateProvider).settings.householdSize;
+    final d = widget.existingDish;
+    if (d != null) {
+      _nameCtrl.text = d.name;
+      _servings = d.servings;
+      _course = d.defaultCourse;
+      if (d.prepMinutes != null) _prepCtrl.text = '${d.prepMinutes}';
+      if (d.cookMinutes != null) _cookCtrl.text = '${d.cookMinutes}';
+      _notesCtrl.text = d.notes ?? '';
+      _tagsCtrl.text = d.tags.join(', ');
+      _ingredientsCtrl.text = d.ingredients
+          .map((i) {
+            if (i.quantity == null) return i.name;
+            final q = UnitEngine.formatQuantity(i.quantity!, unit: i.unit);
+            final u = i.unit?.trim() ?? '';
+            return u.isEmpty ? '$q ${i.name}' : '$q $u ${i.name}';
+          })
+          .join('\n');
+      _stepsCtrl.text = d.steps.map((s) => s.text).join('\n');
+    } else {
+      _servings = ref.read(appStateProvider).settings.householdSize;
+    }
   }
 
   @override
   void dispose() {
     _nameCtrl.dispose();
+    _prepCtrl.dispose();
+    _cookCtrl.dispose();
     _notesCtrl.dispose();
     _tagsCtrl.dispose();
     _ingredientsCtrl.dispose();
@@ -624,6 +666,9 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
   void _save() {
     final name = _nameCtrl.text.trim();
     if (name.isEmpty) return;
+
+    final prepMinutes = int.tryParse(_prepCtrl.text.trim());
+    final cookMinutes = int.tryParse(_cookCtrl.text.trim());
 
     final tags = _tagsCtrl.text
         .split(',')
@@ -651,15 +696,33 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
         .map((e) => RecipeStep(id: 's_${e.key}', order: e.key + 1, text: e.value))
         .toList();
 
-    ref.read(appStateProvider.notifier).addDish(
-      name: name,
-      servings: _servings,
-      defaultCourse: _course,
-      notes: _notesCtrl.text,
-      tags: tags,
-      ingredients: ingredients,
-      steps: steps,
-    );
+    final notifier = ref.read(appStateProvider.notifier);
+    if (_isEditing) {
+      notifier.updateDish(
+        dishId: widget.existingDish!.id,
+        name: name,
+        servings: _servings,
+        defaultCourse: _course,
+        prepMinutes: prepMinutes,
+        cookMinutes: cookMinutes,
+        notes: _notesCtrl.text,
+        tags: tags,
+        ingredients: ingredients,
+        steps: steps,
+      );
+    } else {
+      notifier.addDish(
+        name: name,
+        servings: _servings,
+        defaultCourse: _course,
+        prepMinutes: prepMinutes,
+        cookMinutes: cookMinutes,
+        notes: _notesCtrl.text,
+        tags: tags,
+        ingredients: ingredients,
+        steps: steps,
+      );
+    }
     Navigator.of(context).pop();
   }
 
@@ -714,13 +777,13 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'Quick Add Dish',
+              _isEditing ? 'Edit Dish' : 'Quick Add Dish',
               style: Theme.of(context).textTheme.titleLarge,
             ),
             const SizedBox(height: 12),
             TextField(
               controller: _nameCtrl,
-              autofocus: true,
+              autofocus: !_isEditing,
               decoration: const InputDecoration(
                 labelText: 'Dish name (required)',
                 hintText: 'e.g., 番茄炒蛋 or Garlic Noodles',
@@ -765,6 +828,34 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
               ],
             ),
             const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _prepCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Prep time (min)',
+                      hintText: 'e.g., 10',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: TextField(
+                    controller: _cookCtrl,
+                    keyboardType: TextInputType.number,
+                    decoration: const InputDecoration(
+                      labelText: 'Cook time (min)',
+                      hintText: 'e.g., 15',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
             TextField(
               controller: _ingredientsCtrl,
               maxLines: 3,
@@ -803,7 +894,7 @@ class _AddDishSheetState extends ConsumerState<AddDishSheet> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _save,
-              child: const Text('Save Dish'),
+              child: Text(_isEditing ? 'Save Changes' : 'Save Dish'),
             ),
           ],
         ),
