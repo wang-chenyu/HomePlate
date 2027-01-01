@@ -1,3 +1,4 @@
+import '../models/enums.dart';
 import '../models/models.dart';
 
 /// Sort options for the recipe book.
@@ -14,6 +15,7 @@ class DishFilter {
   const DishFilter({
     this.query = '',
     this.categoryIds = const {},
+    this.courses = const {},
     this.tags = const {},
     this.favoritesOnly = false,
     this.maxTotalMinutes,
@@ -23,11 +25,20 @@ class DishFilter {
 
   final String query;
   final Set<String> categoryIds;
+  final Set<Course> courses;
   final Set<String> tags;
   final bool favoritesOnly;
   final int? maxTotalMinutes;
   final Set<String> ingredientIds;
   final DishSort sort;
+
+  int get activeCount =>
+      (favoritesOnly ? 1 : 0) +
+      (maxTotalMinutes != null ? 1 : 0) +
+      categoryIds.length +
+      courses.length +
+      tags.length +
+      ingredientIds.length;
 }
 
 /// Local Unicode- and CJK-friendly search & filter engine.
@@ -55,6 +66,11 @@ class SearchIndex {
 
       if (filter.categoryIds.isNotEmpty &&
           !filter.categoryIds.any(dish.categoryIds.contains)) {
+        return false;
+      }
+
+      if (filter.courses.isNotEmpty &&
+          !filter.courses.contains(dish.defaultCourse)) {
         return false;
       }
 

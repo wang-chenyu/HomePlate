@@ -132,6 +132,24 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
+              ActionChip(
+                avatar: const Icon(Icons.tune, size: 16),
+                label: Text(
+                  filter.activeCount > 0
+                      ? 'Filters (${filter.activeCount})'
+                      : 'Filters',
+                ),
+                onPressed: () => _showAllFiltersSheet(context),
+              ),
+              if (filter.activeCount > 0) ...[
+                const SizedBox(width: 8),
+                ActionChip(
+                  avatar: const Icon(Icons.close, size: 16),
+                  label: const Text('Clear'),
+                  onPressed: notifier.clearFilters,
+                ),
+              ],
+              const SizedBox(width: 8),
               FilterChip(
                 label: const Text('Favorites'),
                 selected: filter.favoritesOnly,
@@ -146,6 +164,18 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
                   clearMaxTime: !v,
                 ),
               ),
+              for (final course in filter.courses) ...[
+                const SizedBox(width: 8),
+                FilterChip(
+                  label: Text(course.label),
+                  selected: true,
+                  onSelected: (_) {
+                    final next = Set<Course>.from(filter.courses)
+                      ..remove(course);
+                    notifier.updateFilter(courses: next);
+                  },
+                ),
+              ],
               for (final tag in state.allTags.toList()..sort()) ...[
                 const SizedBox(width: 8),
                 FilterChip(
@@ -228,6 +258,160 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         builder: (_) => DishDetailScreen(dishId: dishId),
+      ),
+    );
+  }
+
+  void _showAllFiltersSheet(BuildContext context) {
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _AllFiltersSheet(),
+    );
+  }
+}
+
+class _AllFiltersSheet extends ConsumerWidget {
+  const _AllFiltersSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final state = ref.watch(appStateProvider);
+    final notifier = ref.read(appStateProvider.notifier);
+    final filter = state.filter;
+    final allTags = state.allTags.toList()..sort();
+    final matchCount = state.filteredDishes.length;
+    final theme = Theme.of(context);
+
+    return DraggableScrollableSheet(
+      initialChildSize: 0.65,
+      minChildSize: 0.4,
+      maxChildSize: 0.9,
+      expand: false,
+      builder: (context, scrollController) => Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 8, 8),
+            child: Row(
+              children: [
+                Text(
+                  'Filter Recipes',
+                  style: theme.textTheme.titleLarge,
+                ),
+                const Spacer(),
+                TextButton(
+                  onPressed: filter.activeCount > 0
+                      ? notifier.clearFilters
+                      : null,
+                  child: const Text('Clear all'),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: ListView(
+              controller: scrollController,
+              padding: const EdgeInsets.all(16),
+              children: [
+                Text('Quick', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    FilterChip(
+                      label: const Text('Favorites'),
+                      selected: filter.favoritesOnly,
+                      onSelected: (v) =>
+                          notifier.updateFilter(favoritesOnly: v),
+                    ),
+                    FilterChip(
+                      label: const Text('≤ 30 min'),
+                      selected: filter.maxTotalMinutes == 30,
+                      onSelected: (v) => notifier.updateFilter(
+                        maxTotalMinutes: v ? 30 : null,
+                        clearMaxTime: !v,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text('Course', style: theme.textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    for (final course in Course.values)
+                      FilterChip(
+                        label: Text(course.label),
+                        selected: filter.courses.contains(course),
+                        onSelected: (selected) {
+                          final next = Set<Course>.from(filter.courses);
+                          if (selected) {
+                            next.add(course);
+                          } else {
+                            next.remove(course);
+                          }
+                          notifier.updateFilter(courses: next);
+                        },
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  'Tags (${allTags.length})',
+                  style: theme.textTheme.titleSmall,
+                ),
+                const SizedBox(height: 8),
+                if (allTags.isEmpty)
+                  Text(
+                    'No tags yet. Add tags in Settings → Manage tags.',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  )
+                else
+                  Wrap(
+                    spacing: 8,
+                    runSpacing: 8,
+                    children: [
+                      for (final tag in allTags)
+                        FilterChip(
+                          label: Text('#$tag'),
+                          selected: filter.tags.contains(tag),
+                          onSelected: (selected) {
+                            final next = Set<String>.from(filter.tags);
+                            if (selected) {
+                              next.add(tag);
+                            } else {
+                              next.remove(tag);
+                            }
+                            notifier.updateFilter(tags: next);
+                          },
+                        ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: SizedBox(
+              width: double.infinity,
+              child: FilledButton(
+                onPressed: () => Navigator.of(context).pop(),
+                child: Text(
+                  matchCount == 1
+                      ? 'Show 1 dish'
+                      : 'Show $matchCount dishes',
+                ),
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }

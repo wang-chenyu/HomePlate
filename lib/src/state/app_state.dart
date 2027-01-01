@@ -84,6 +84,7 @@ class AppStateNotifier extends Notifier<AppState> {
   void updateFilter({
     String? query,
     Set<String>? categoryIds,
+    Set<Course>? courses,
     Set<String>? tags,
     bool? favoritesOnly,
     int? maxTotalMinutes,
@@ -95,6 +96,7 @@ class AppStateNotifier extends Notifier<AppState> {
       filter: DishFilter(
         query: query ?? cur.query,
         categoryIds: categoryIds ?? cur.categoryIds,
+        courses: courses ?? cur.courses,
         tags: tags ?? cur.tags,
         favoritesOnly: favoritesOnly ?? cur.favoritesOnly,
         maxTotalMinutes: clearMaxTime
@@ -103,6 +105,12 @@ class AppStateNotifier extends Notifier<AppState> {
         ingredientIds: cur.ingredientIds,
         sort: sort ?? cur.sort,
       ),
+    );
+  }
+
+  void clearFilters() {
+    state = state.copyWith(
+      filter: DishFilter(query: state.filter.query, sort: state.filter.sort),
     );
   }
 
@@ -203,6 +211,7 @@ class AppStateNotifier extends Notifier<AppState> {
       filter: DishFilter(
         query: state.filter.query,
         categoryIds: state.filter.categoryIds,
+        courses: state.filter.courses,
         tags: nextFilterTags,
         favoritesOnly: state.filter.favoritesOnly,
         maxTotalMinutes: state.filter.maxTotalMinutes,
@@ -229,6 +238,7 @@ class AppStateNotifier extends Notifier<AppState> {
       filter: DishFilter(
         query: state.filter.query,
         categoryIds: state.filter.categoryIds,
+        courses: state.filter.courses,
         tags: nextFilterTags,
         favoritesOnly: state.filter.favoritesOnly,
         maxTotalMinutes: state.filter.maxTotalMinutes,
