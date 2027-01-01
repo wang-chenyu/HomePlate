@@ -55,54 +55,73 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Expanded(
-                child: TextField(
-                  onChanged: (q) => notifier.updateFilter(query: q),
-                  decoration: InputDecoration(
-                    hintText: 'Search dishes, ingredients (e.g., 豆腐)',
-                    prefixIcon: const Icon(Icons.search),
-                    suffixIcon: PopupMenuButton<DishSort>(
-                      icon: const Icon(Icons.sort),
-                      tooltip: 'Sort',
-                      initialValue: filter.sort,
-                      onSelected: (sort) => notifier.updateFilter(sort: sort),
-                      itemBuilder: (_) => const [
-                        PopupMenuItem(
-                          value: DishSort.recentlyAdded,
-                          child: Text('Recently Added'),
+                child: SizedBox(
+                  height: 44,
+                  child: TextField(
+                    onChanged: (q) => notifier.updateFilter(query: q),
+                    textAlignVertical: TextAlignVertical.center,
+                    decoration: InputDecoration(
+                      hintText: 'Search dishes, ingredients (e.g., 豆腐)',
+                      prefixIcon: const Icon(Icons.search),
+                      prefixIconConstraints: const BoxConstraints(
+                        minWidth: 44,
+                        minHeight: 44,
+                      ),
+                      suffixIcon: PopupMenuButton<DishSort>(
+                        icon: const Icon(Icons.sort),
+                        tooltip: 'Sort',
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 44,
+                          minHeight: 44,
                         ),
-                        PopupMenuItem(
-                          value: DishSort.recentlyCooked,
-                          child: Text('Recently Cooked'),
-                        ),
-                        PopupMenuItem(
-                          value: DishSort.mostCooked,
-                          child: Text('Most Cooked'),
-                        ),
-                        PopupMenuItem(
-                          value: DishSort.alphabetical,
-                          child: Text('A–Z'),
-                        ),
-                        PopupMenuItem(
-                          value: DishSort.rating,
-                          child: Text('Highest Rated'),
-                        ),
-                      ],
+                        initialValue: filter.sort,
+                        onSelected: (sort) => notifier.updateFilter(sort: sort),
+                        itemBuilder: (_) => const [
+                          PopupMenuItem(
+                            value: DishSort.recentlyAdded,
+                            child: Text('Recently Added'),
+                          ),
+                          PopupMenuItem(
+                            value: DishSort.recentlyCooked,
+                            child: Text('Recently Cooked'),
+                          ),
+                          PopupMenuItem(
+                            value: DishSort.mostCooked,
+                            child: Text('Most Cooked'),
+                          ),
+                          PopupMenuItem(
+                            value: DishSort.alphabetical,
+                            child: Text('A–Z'),
+                          ),
+                          PopupMenuItem(
+                            value: DishSort.rating,
+                            child: Text('Highest Rated'),
+                          ),
+                        ],
+                      ),
+                      contentPadding: EdgeInsets.zero,
+                      border: OutlineInputBorder(
+                        borderRadius: BorderRadius.circular(22),
+                      ),
                     ),
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(28),
-                    ),
-                    isDense: true,
                   ),
                 ),
               ),
               const SizedBox(width: 8),
-              IconButton.filledTonal(
-                tooltip: _viewMode.nextTooltip,
-                onPressed: () =>
-                    setState(() => _viewMode = _viewMode.next),
-                icon: Icon(_viewMode.nextIcon),
+              SizedBox(
+                width: 44,
+                height: 44,
+                child: IconButton.filledTonal(
+                  tooltip: _viewMode.nextTooltip,
+                  padding: EdgeInsets.zero,
+                  onPressed: () =>
+                      setState(() => _viewMode = _viewMode.next),
+                  icon: Icon(_viewMode.nextIcon),
+                ),
               ),
             ],
           ),
