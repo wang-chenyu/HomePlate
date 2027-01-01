@@ -26,6 +26,10 @@
 	<string>$(FLUTTER_BUILD_NUMBER)</string>
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Home Plate uses the camera to take photos of dishes you cook.</string>
+	<key>NSPhotoLibraryUsageDescription</key>
+	<string>Home Plate accesses your photo library to attach photos to your recipes.</string>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

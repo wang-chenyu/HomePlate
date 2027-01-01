@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../domain/unit_engine.dart';
 import '../models/enums.dart';
@@ -86,12 +87,32 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       body: ListView(
         padding: const EdgeInsets.all(16),
         children: [
-          // Large cover photo hero
+          // Large cover photo hero with quick camera/gallery button
           ClipRRect(
             borderRadius: BorderRadius.circular(18),
             child: AspectRatio(
               aspectRatio: 16 / 10,
-              child: DishHeroMedia(dish: dish),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  DishHeroMedia(dish: dish),
+                  Positioned(
+                    right: 12,
+                    bottom: 12,
+                    child: FilledButton.tonalIcon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.black.withValues(alpha: 0.55),
+                        foregroundColor: Colors.white,
+                      ),
+                      onPressed: () => _showPhotoSourceSheet(context, dish),
+                      icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+                      label: Text(
+                        dish.photoUrls.isEmpty ? 'Add Photo' : 'Change',
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
           const SizedBox(height: 16),
@@ -271,6 +292,62 @@ class _DishDetailScreenState extends ConsumerState<DishDetailScreen> {
       MaterialPageRoute<void>(
         fullscreenDialog: true,
         builder: (_) => DishEditorScreen(existingDish: dish),
+      ),
+    );
+  }
+
+  void _showPhotoSourceSheet(BuildContext context, Dish dish) {
+    final notifier = ref.read(appStateProvider.notifier);
+    final picker = ImagePicker();
+
+    Future<void> pick(ImageSource source) async {
+      Navigator.of(context).pop();
+      try {
+        final file = await picker.pickImage(
+          source: source,
+          maxWidth: 1600,
+          imageQuality: 85,
+        );
+        if (file != null) {
+          notifier.setDishCoverPhoto(dish.id, file.path);
+        }
+      } catch (_) {
+        if (!context.mounted) return;
+        final label = source == ImageSource.camera ? 'Camera' : 'Photo library';
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('$label is not available on this device.')),
+        );
+      }
+    }
+
+    showModalBottomSheet<void>(
+      context: context,
+      showDragHandle: true,
+      builder: (_) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            ListTile(
+              leading: const Icon(Icons.photo_camera_outlined),
+              title: const Text('Take a photo'),
+              onTap: () => pick(ImageSource.camera),
+            ),
+            ListTile(
+              leading: const Icon(Icons.photo_library_outlined),
+              title: const Text('Choose from library'),
+              onTap: () => pick(ImageSource.gallery),
+            ),
+            if (dish.photoUrls.isNotEmpty)
+              ListTile(
+                leading: const Icon(Icons.delete_outline),
+                title: const Text('Remove photo'),
+                onTap: () {
+                  notifier.setDishCoverPhoto(dish.id, null);
+                  Navigator.of(context).pop();
+                },
+              ),
+          ],
+        ),
       ),
     );
   }

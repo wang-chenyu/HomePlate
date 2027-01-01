@@ -1,5 +1,8 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:image_picker/image_picker.dart';
 
 import '../domain/unit_engine.dart';
 import '../models/enums.dart';
@@ -57,9 +60,11 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
 
   late int _servings;
   Course _course = Course.main;
-  final Set<String> _selectedTags = {};
-  final List<_IngredientDraft> _ingredients = [];
-  final List<_StepDraft> _steps = [];
+  final _selectedTags = <String>{};
+  final _ingredients = <_IngredientDraft>[];
+  final _steps = <_StepDraft>[];
+  final _picker = ImagePicker();
+  String? _photoPath;
   bool _showNameError = false;
 
   bool get _isEditing => widget.existingDish != null;
@@ -94,6 +99,7 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
       if (d.prepMinutes != null) _prepCtrl.text = '${d.prepMinutes}';
       if (d.cookMinutes != null) _cookCtrl.text = '${d.cookMinutes}';
       _notesCtrl.text = d.notes ?? '';
+      _photoPath = d.photoUrls.isNotEmpty ? d.photoUrls.first : null;
       _selectedTags.addAll(d.tags);
       for (final ing in d.ingredients) {
         _ingredients.add(
@@ -131,6 +137,25 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
       s.dispose();
     }
     super.dispose();
+  }
+
+  Future<void> _pickPhoto(ImageSource source) async {
+    try {
+      final file = await _picker.pickImage(
+        source: source,
+        maxWidth: 1600,
+        imageQuality: 85,
+      );
+      if (file != null && mounted) {
+        setState(() => _photoPath = file.path);
+      }
+    } catch (e) {
+      if (!mounted) return;
+      final label = source == ImageSource.camera ? 'Camera' : 'Photo library';
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('$label is not available on this device.')),
+      );
+    }
   }
 
   void _addNewTag() {
@@ -187,6 +212,8 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
       );
     }
 
+    final photoUrls = _photoPath == null ? const <String>[] : [_photoPath!];
+
     final notifier = ref.read(appStateProvider.notifier);
     if (_isEditing) {
       notifier.updateDish(
@@ -197,6 +224,7 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
         prepMinutes: prepMinutes,
         cookMinutes: cookMinutes,
         notes: _notesCtrl.text,
+        photoUrls: photoUrls,
         tags: _selectedTags.toList(),
         ingredients: ingredients,
         steps: steps,
@@ -209,6 +237,7 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
         prepMinutes: prepMinutes,
         cookMinutes: cookMinutes,
         notes: _notesCtrl.text,
+        photoUrls: photoUrls,
         tags: _selectedTags.toList(),
         ingredients: ingredients,
         steps: steps,
@@ -244,6 +273,57 @@ class _DishEditorScreenState extends ConsumerState<DishEditorScreen> {
       body: ListView(
         padding: const EdgeInsets.fromLTRB(16, 8, 16, 40),
         children: [
+          // 0. Cover photo
+          _SectionCard(
+            title: 'Photo',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (_photoPath != null) ...[
+                  ClipRRect(
+                    borderRadius: BorderRadius.circular(12),
+                    child: AspectRatio(
+                      aspectRatio: 16 / 10,
+                      child: _photoPath!.startsWith('http')
+                          ? Image.network(_photoPath!, fit: BoxFit.cover)
+                          : Image.file(File(_photoPath!), fit: BoxFit.cover),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _pickPhoto(ImageSource.camera),
+                        icon: const Icon(Icons.photo_camera_outlined, size: 18),
+                        label: const Text('Take Photo'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: FilledButton.tonalIcon(
+                        onPressed: () => _pickPhoto(ImageSource.gallery),
+                        icon: const Icon(Icons.photo_library_outlined, size: 18),
+                        label: const Text('Choose Photo'),
+                      ),
+                    ),
+                  ],
+                ),
+                if (_photoPath != null)
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: () => setState(() => _photoPath = null),
+                      icon: const Icon(Icons.delete_outline, size: 18),
+                      label: const Text('Remove photo'),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 12),
+
           // 1. Basics
           _SectionCard(
             title: 'Basics',

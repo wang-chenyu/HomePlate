@@ -123,6 +123,7 @@ class AppStateNotifier extends Notifier<AppState> {
     int? prepMinutes,
     int? cookMinutes,
     String? notes,
+    List<String> photoUrls = const [],
     List<String> tags = const [],
     List<DishIngredient> ingredients = const [],
     List<RecipeStep> steps = const [],
@@ -158,6 +159,7 @@ class AppStateNotifier extends Notifier<AppState> {
       prepMinutes: prepMinutes,
       cookMinutes: cookMinutes,
       notes: notes?.trim().isEmpty ?? true ? null : notes!.trim(),
+      photoUrls: photoUrls,
       tags: tags,
       ingredients: linkedIngredients,
       steps: steps,
@@ -182,6 +184,7 @@ class AppStateNotifier extends Notifier<AppState> {
     int? prepMinutes,
     int? cookMinutes,
     String? notes,
+    List<String>? photoUrls,
     List<String> tags = const [],
     List<DishIngredient> ingredients = const [],
     List<RecipeStep> steps = const [],
@@ -220,7 +223,7 @@ class AppStateNotifier extends Notifier<AppState> {
       cookMinutes: cookMinutes,
       source: existingDish.source,
       isFavorite: existingDish.isFavorite,
-      photoUrls: existingDish.photoUrls,
+      photoUrls: photoUrls ?? existingDish.photoUrls,
       categoryIds: existingDish.categoryIds,
       prepTasks: existingDish.prepTasks,
       notes: notes?.trim().isEmpty ?? true ? null : notes!.trim(),
@@ -238,6 +241,18 @@ class AppStateNotifier extends Notifier<AppState> {
       dishes: state.dishes.map((d) => d.id == dishId ? updated : d).toList(),
       managedTags: nextManaged,
     );
+  }
+
+  void setDishCoverPhoto(String dishId, String? path) {
+    final dishes = state.dishes.map((d) {
+      if (d.id != dishId) return d;
+      if (path == null || path.isEmpty) {
+        return d.copyWith(photoUrls: const []);
+      }
+      final rest = d.photoUrls.length > 1 ? d.photoUrls.sublist(1) : <String>[];
+      return d.copyWith(photoUrls: [path, ...rest]);
+    }).toList();
+    state = state.copyWith(dishes: dishes);
   }
 
   // ---- Tags ----

@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -628,9 +630,16 @@ class DishHeroMedia extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (dish.photoUrls.isNotEmpty) {
-      final url = dish.photoUrls.first;
-      return Image.network(
-        url,
+      final source = dish.photoUrls.first;
+      if (source.startsWith('http://') || source.startsWith('https://')) {
+        return Image.network(
+          source,
+          fit: BoxFit.cover,
+          errorBuilder: (_, _, _) => _placeholder(),
+        );
+      }
+      return Image.file(
+        File(source),
         fit: BoxFit.cover,
         errorBuilder: (_, _, _) => _placeholder(),
       );
