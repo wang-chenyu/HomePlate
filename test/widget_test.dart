@@ -32,11 +32,14 @@ void main() {
     expect(find.text('New Event'), findsOneWidget);
     expect(find.text('Upcoming Events'), findsOneWidget);
     expect(find.text('Weekend Dinner Party'), findsOneWidget);
-    await tester.scrollUntilVisible(
-      find.text('Past Events (History)'),
-      250,
-    );
     expect(find.text('Past Events (History)'), findsOneWidget);
+
+    // Tap an event summary card to open Event Detail and see its full dish list.
+    await tester.tap(find.text('Weekend Dinner Party'));
+    await tester.pumpAndSettle();
+    expect(find.text('Menu (5 dishes)'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     // Switch to Shopping tab.
     await tester.tap(find.text('Shopping'));

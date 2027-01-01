@@ -5,6 +5,7 @@ import '../domain/portion_engine.dart';
 import '../models/enums.dart';
 import '../models/models.dart';
 import '../state/app_state.dart';
+import 'event_detail_screen.dart';
 
 class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
@@ -209,10 +210,9 @@ class _EventsView extends StatelessWidget {
           )
         else
           for (final ev in upcoming)
-            _EventCard(
+            _EventSummaryCard(
               event: ev,
               isPast: false,
-              state: state,
               notifier: notifier,
             ),
         const SizedBox(height: 16),
@@ -227,10 +227,9 @@ class _EventsView extends StatelessWidget {
           )
         else
           for (final ev in past)
-            _EventCard(
+            _EventSummaryCard(
               event: ev,
               isPast: true,
-              state: state,
               notifier: notifier,
             ),
       ],
@@ -247,376 +246,131 @@ class _EventsView extends StatelessWidget {
   }
 }
 
-class _EventCard extends StatelessWidget {
-  const _EventCard({
+class _EventSummaryCard extends StatelessWidget {
+  const _EventSummaryCard({
     required this.event,
     required this.isPast,
-    required this.state,
     required this.notifier,
   });
 
   final CookingEvent event;
   final bool isPast;
-  final AppState state;
   final AppStateNotifier notifier;
-
-  String _formatDateTime(DateTime dt) {
-    const months = [
-      'Jan',
-      'Feb',
-      'Mar',
-      'Apr',
-      'May',
-      'Jun',
-      'Jul',
-      'Aug',
-      'Sep',
-      'Oct',
-      'Nov',
-      'Dec',
-    ];
-    final hh = dt.hour.toString().padLeft(2, '0');
-    final mm = dt.minute.toString().padLeft(2, '0');
-    return '${months[dt.month - 1]} ${dt.day}, ${dt.year} · $hh:$mm';
-  }
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final portions = PortionEngine.calculateEventPortions(
-      people: event.guestCount,
-      appetite: event.appetite,
-      eventDishes: event.dishes,
-      dishesById: state.dishesById,
-    );
     final summary = PortionEngine.courseSummary(event.dishes);
 
     return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(event.name, style: theme.textTheme.titleLarge),
-                      const SizedBox(height: 2),
-                      Text(
-                        _formatDateTime(event.serveAt),
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
+      margin: const EdgeInsets.only(bottom: 10),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: () => Navigator.of(context).push(
+          MaterialPageRoute<void>(
+            builder: (_) => EventDetailScreen(eventId: event.id),
+          ),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 10, 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          event.name,
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
+                        const SizedBox(height: 2),
+                        Text(
+                          '${formatEventDateTime(event.serveAt)} · ${event.guestCount} people · ${event.dishes.length} dishes',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  PopupMenuButton<String>(
+                    onSelected: (value) {
+                      if (value == 'reuse') {
+                        notifier.duplicateEvent(event.id);
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(
+                            content: Text(
+                              'Reused "${event.name}" as a new upcoming event.',
+                            ),
+                          ),
+                        );
+                      } else if (value == 'delete') {
+                        notifier.deleteEvent(event.id);
+                      }
+                    },
+                    itemBuilder: (_) => const [
+                      PopupMenuItem(
+                        value: 'reuse',
+                        child: Text('Reuse as new event'),
+                      ),
+                      PopupMenuItem(
+                        value: 'delete',
+                        child: Text('Delete event'),
                       ),
                     ],
                   ),
-                ),
-                PopupMenuButton<String>(
-                  onSelected: (value) {
-                    if (value == 'reuse') {
-                      notifier.duplicateEvent(event.id);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text(
-                            'Reused "${event.name}" as a new upcoming event.',
+                ],
+              ),
+              if (summary.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  children: [
+                    for (final entry in summary.entries)
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.secondaryContainer,
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: Text(
+                          '${entry.value} ${entry.key.label}',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: theme.colorScheme.onSecondaryContainer,
                           ),
                         ),
-                      );
-                    } else if (value == 'notes') {
-                      _showPostNotesDialog(context);
-                    } else if (value == 'delete') {
-                      notifier.deleteEvent(event.id);
-                    }
-                  },
-                  itemBuilder: (_) => const [
-                    PopupMenuItem(
-                      value: 'reuse',
-                      child: Text('Reuse as new event'),
-                    ),
-                    PopupMenuItem(
-                      value: 'notes',
-                      child: Text('Post-event notes'),
-                    ),
-                    PopupMenuItem(
-                      value: 'delete',
-                      child: Text('Delete event'),
-                    ),
+                      ),
                   ],
                 ),
               ],
-            ),
-            if (event.notes != null && event.notes!.isNotEmpty) ...[
-              const SizedBox(height: 6),
-              Text(event.notes!, style: theme.textTheme.bodyMedium),
-            ],
-            if (event.postEventNotes != null &&
-                event.postEventNotes!.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(
-                  color: theme.colorScheme.secondaryContainer,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'Notes: ${event.postEventNotes!}',
+              if (isPast &&
+                  event.postEventNotes != null &&
+                  event.postEventNotes!.isNotEmpty) ...[
+                const SizedBox(height: 8),
+                Text(
+                  event.postEventNotes!,
                   style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.onSecondaryContainer,
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontStyle: FontStyle.italic,
                   ),
-                ),
-              ),
-            ],
-            const SizedBox(height: 8),
-            Row(
-              children: [
-                const Icon(Icons.group_outlined, size: 18),
-                const SizedBox(width: 6),
-                const Text('People:'),
-                if (isPast)
-                  Padding(
-                    padding: const EdgeInsets.only(left: 8),
-                    child: Text(
-                      '${event.guestCount} (${event.appetite.label})',
-                      style: theme.textTheme.titleSmall,
-                    ),
-                  )
-                else ...[
-                  IconButton(
-                    onPressed: event.guestCount > 1
-                        ? () => notifier.updateEventGuestCount(
-                            event.id,
-                            event.guestCount - 1,
-                          )
-                        : null,
-                    icon: const Icon(Icons.remove_circle_outline),
-                  ),
-                  Text(
-                    '${event.guestCount}',
-                    style: theme.textTheme.titleMedium,
-                  ),
-                  IconButton(
-                    onPressed: () => notifier.updateEventGuestCount(
-                      event.id,
-                      event.guestCount + 1,
-                    ),
-                    icon: const Icon(Icons.add_circle_outline),
-                  ),
-                ],
-              ],
-            ),
-            if (!isPast)
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final a in Appetite.values)
-                    ChoiceChip(
-                      label: Text(a.label),
-                      selected: event.appetite == a,
-                      onSelected: (_) =>
-                          notifier.updateEventAppetite(event.id, a),
-                    ),
-                ],
-              ),
-            if (summary.isNotEmpty) ...[
-              const SizedBox(height: 8),
-              Wrap(
-                spacing: 6,
-                runSpacing: 4,
-                children: [
-                  for (final entry in summary.entries)
-                    Chip(
-                      label: Text('${entry.value} ${entry.key.label}'),
-                      visualDensity: VisualDensity.compact,
-                    ),
-                ],
-              ),
-            ],
-            const Divider(height: 20),
-            if (portions.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 8),
-                child: Text('No dishes on this menu yet.'),
-              )
-            else
-              for (final p in portions)
-                _EventDishRow(
-                  eventId: event.id,
-                  portion: p,
-                  dishName: state.dishesById[p.dishId]?.name ?? p.dishId,
-                  readOnly: isPast,
-                  notifier: notifier,
-                ),
-            const SizedBox(height: 8),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (!isPast)
-                  OutlinedButton.icon(
-                    onPressed: () => _showPickDishDialog(context, event.id),
-                    icon: const Icon(Icons.add),
-                    label: const Text('Add dish'),
-                  ),
-                OutlinedButton.icon(
-                  onPressed: () {
-                    notifier.duplicateEvent(event.id);
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(
-                          'Reused "${event.name}" as a new upcoming event.',
-                        ),
-                      ),
-                    );
-                  },
-                  icon: const Icon(Icons.copy_outlined),
-                  label: const Text('Reuse Event'),
-                ),
-                TextButton.icon(
-                  onPressed: () => _showPostNotesDialog(context),
-                  icon: const Icon(Icons.edit_note),
-                  label: Text(isPast ? 'Edit notes' : 'Add notes'),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
               ],
-            ),
-          ],
+            ],
+          ),
         ),
       ),
-    );
-  }
-
-  void _showPickDishDialog(BuildContext context, String eventId) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => SimpleDialog(
-        title: const Text('Add dish to event'),
-        children: [
-          for (final dish in state.dishes)
-            SimpleDialogOption(
-              onPressed: () {
-                notifier.addDishToEvent(eventId, dish.id);
-                Navigator.of(context).pop();
-              },
-              child: Text('${dish.name} (${dish.defaultCourse.label})'),
-            ),
-        ],
-      ),
-    );
-  }
-
-  void _showPostNotesDialog(BuildContext context) {
-    final ctrl = TextEditingController(text: event.postEventNotes ?? '');
-    showDialog<void>(
-      context: context,
-      builder: (_) => AlertDialog(
-        title: const Text('Post-Event Notes'),
-        content: TextField(
-          controller: ctrl,
-          maxLines: 4,
-          autofocus: true,
-          decoration: const InputDecoration(
-            hintText: 'What worked? Anything to make more/less next time?',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () {
-              notifier.updateEventPostNotes(event.id, ctrl.text);
-              Navigator.of(context).pop();
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EventDishRow extends StatelessWidget {
-  const _EventDishRow({
-    required this.eventId,
-    required this.portion,
-    required this.dishName,
-    required this.readOnly,
-    required this.notifier,
-  });
-
-  final String eventId;
-  final DishPortion portion;
-  final String dishName;
-  final bool readOnly;
-  final AppStateNotifier notifier;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final srvText = portion.effectiveServings.toStringAsFixed(1);
-    final scaleText = '×${portion.scaleFactor.toStringAsFixed(2)}';
-
-    return ListTile(
-      dense: true,
-      contentPadding: EdgeInsets.zero,
-      title: Text(dishName),
-      subtitle: Text(
-        '${portion.course.label} · $srvText srv ($scaleText)'
-        '${portion.isLocked ? ' · Locked' : ''}',
-      ),
-      trailing: readOnly
-          ? null
-          : Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.remove, size: 18),
-                  onPressed: () => notifier.setEventDishOverride(
-                    eventId,
-                    portion.eventDishId,
-                    (portion.effectiveServings - 0.5).clamp(0.5, 100),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.add, size: 18),
-                  onPressed: () => notifier.setEventDishOverride(
-                    eventId,
-                    portion.eventDishId,
-                    portion.effectiveServings + 0.5,
-                  ),
-                ),
-                if (portion.isLocked)
-                  IconButton(
-                    tooltip: 'Reset to suggested',
-                    icon: Icon(
-                      Icons.lock_reset,
-                      size: 18,
-                      color: theme.colorScheme.primary,
-                    ),
-                    onPressed: () => notifier.setEventDishOverride(
-                      eventId,
-                      portion.eventDishId,
-                      null,
-                    ),
-                  ),
-                IconButton(
-                  tooltip: 'Remove dish',
-                  icon: const Icon(Icons.close, size: 16),
-                  onPressed: () => notifier.removeDishFromEvent(
-                    eventId,
-                    portion.eventDishId,
-                  ),
-                ),
-              ],
-            ),
     );
   }
 }
