@@ -68,7 +68,10 @@ class _MealsView extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
       children: [
-        Text('Scheduled Meals', style: theme.textTheme.titleMedium),
+        Text(
+          'Scheduled Meals (${planned.length})',
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         if (planned.isEmpty)
           const Card(
@@ -81,7 +84,10 @@ class _MealsView extends StatelessWidget {
           for (final entry in planned)
             _PlanEntryCard(entry: entry, state: state, notifier: notifier),
         const SizedBox(height: 16),
-        Text('To Cook List', style: theme.textTheme.titleMedium),
+        Text(
+          'To Cook List (${toCook.length})',
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         if (toCook.isEmpty)
           const Card(
@@ -197,7 +203,10 @@ class _EventsView extends StatelessWidget {
           label: const Text('New Event'),
         ),
         const SizedBox(height: 16),
-        Text('Upcoming Events', style: theme.textTheme.titleMedium),
+        Text(
+          'Upcoming Events (${upcoming.length})',
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         if (upcoming.isEmpty)
           const Card(
@@ -216,7 +225,10 @@ class _EventsView extends StatelessWidget {
               notifier: notifier,
             ),
         const SizedBox(height: 16),
-        Text('Past Events (History)', style: theme.textTheme.titleMedium),
+        Text(
+          'Past Events (${past.length})',
+          style: theme.textTheme.titleMedium,
+        ),
         const SizedBox(height: 8),
         if (past.isEmpty)
           const Card(

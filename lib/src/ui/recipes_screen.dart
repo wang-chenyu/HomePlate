@@ -193,7 +193,20 @@ class _RecipesScreenState extends ConsumerState<RecipesScreen> {
             ],
           ),
         ),
-        const SizedBox(height: 8),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Text(
+              filter.activeCount > 0 || filter.query.trim().isNotEmpty
+                  ? '${dishes.length} of ${state.dishes.length} dishes'
+                  : '${state.dishes.length} ${state.dishes.length == 1 ? 'dish' : 'dishes'}',
+              style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                color: Theme.of(context).colorScheme.onSurfaceVariant,
+              ),
+            ),
+          ),
+        ),
         Expanded(
           child: dishes.isEmpty
               ? const Center(

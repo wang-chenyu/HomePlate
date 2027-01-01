@@ -88,45 +88,25 @@ class SettingsScreen extends ConsumerWidget {
           ),
         ),
         const SizedBox(height: 16),
-        Text('Your Recipe Book', style: theme.textTheme.titleMedium),
+        Text('Manage', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
         Card(
-          child: Column(
-            children: [
-              ListTile(
-                leading: const Icon(Icons.menu_book_outlined),
-                title: const Text('Dishes recorded'),
-                trailing: Text('${state.dishes.length}'),
+          child: ListTile(
+            leading: const Icon(Icons.label_outline),
+            title: const Text('Manage tags'),
+            trailing: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text('${state.allTags.length}'),
+                const SizedBox(width: 4),
+                const Icon(Icons.chevron_right),
+              ],
+            ),
+            onTap: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(
+                builder: (_) => const ManageTagsScreen(),
               ),
-              ListTile(
-                leading: const Icon(Icons.kitchen_outlined),
-                title: const Text('Ingredient library items'),
-                trailing: Text('${state.ingredients.length}'),
-              ),
-              ListTile(
-                leading: const Icon(Icons.celebration_outlined),
-                title: const Text('Hosted events'),
-                trailing: Text('${state.events.length}'),
-              ),
-              const Divider(height: 1),
-              ListTile(
-                leading: const Icon(Icons.label_outline),
-                title: const Text('Manage tags'),
-                trailing: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Text('${state.allTags.length}'),
-                    const SizedBox(width: 4),
-                    const Icon(Icons.chevron_right),
-                  ],
-                ),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => const ManageTagsScreen(),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
         ),
         const SizedBox(height: 16),

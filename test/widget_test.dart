@@ -25,13 +25,13 @@ void main() {
     // Switch to Plan tab and open Events segment.
     await tester.tap(find.text('Plan'));
     await tester.pumpAndSettle();
-    expect(find.text('Scheduled Meals'), findsOneWidget);
+    expect(find.text('Scheduled Meals (2)'), findsOneWidget);
     await tester.tap(find.text('Events'));
     await tester.pumpAndSettle();
     expect(find.text('New Event'), findsOneWidget);
-    expect(find.text('Upcoming Events'), findsOneWidget);
+    expect(find.text('Upcoming Events (1)'), findsOneWidget);
     expect(find.text('Weekend Dinner Party'), findsOneWidget);
-    expect(find.text('Past Events (History)'), findsOneWidget);
+    expect(find.text('Past Events (2)'), findsOneWidget);
 
     // Tap an event summary card to open Event Detail and see its full dish list.
     await tester.tap(find.text('Weekend Dinner Party'));
@@ -50,10 +50,8 @@ void main() {
     await tester.tap(find.text('Settings'));
     await tester.pumpAndSettle();
     expect(find.text('Household size'), findsOneWidget);
-    expect(find.text('3'), findsNWidgets(2)); // household size + 3 hosted events
+    expect(find.text('3'), findsOneWidget);
     expect(find.text('Manage tags'), findsOneWidget);
-    await tester.drag(find.byType(ListView), const Offset(0, -300));
-    await tester.pumpAndSettle();
     await tester.tap(find.text('Manage tags'));
     await tester.pumpAndSettle();
     expect(find.text('Manage Tags'), findsOneWidget);
