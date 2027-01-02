@@ -13,14 +13,11 @@ void main() {
     expect(find.text('Tomato Egg Soup (西红柿蛋汤)'), findsOneWidget);
     expect(find.byTooltip('Add Dish'), findsOneWidget);
 
-    // Toggle between 2-column grid (default) and compact list view via overflow menu.
-    await tester.tap(find.byTooltip('More options'));
+    // Enter and exit multi-select mode directly from the app bar.
+    await tester.tap(find.byTooltip('Select dishes'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('List view'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.byTooltip('More options'));
-    await tester.pumpAndSettle();
-    await tester.tap(find.text('Grid view'));
+    expect(find.byTooltip('Done selecting'), findsOneWidget);
+    await tester.tap(find.byTooltip('Done selecting'));
     await tester.pumpAndSettle();
 
     // Switch to Plan tab and open Events segment.

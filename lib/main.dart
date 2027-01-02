@@ -107,54 +107,19 @@ class _HomeShellState extends ConsumerState<_HomeShell> {
               padding: const EdgeInsets.only(right: 6),
               child: GlassSurface(
                 borderRadius: BorderRadius.circular(22),
-                child: PopupMenuButton<String>(
-                  tooltip: 'More options',
-                  icon: const Icon(Icons.more_horiz),
-                  onSelected: (value) {
-                    if (value == 'view') {
-                      recipesUiNotifier.toggleViewMode();
-                    } else if (value == 'select') {
-                      recipesUiNotifier.setSelectionMode(
-                        !recipesUi.selectionMode,
-                      );
-                    }
-                  },
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: 'view',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          recipesUi.viewMode == RecipeViewMode.twoColumnGrid
-                              ? Icons.view_list_outlined
-                              : Icons.grid_view_outlined,
-                        ),
-                        title: Text(
-                          recipesUi.viewMode == RecipeViewMode.twoColumnGrid
-                              ? 'List view'
-                              : 'Grid view',
-                        ),
-                      ),
-                    ),
-                    PopupMenuItem(
-                      value: 'select',
-                      child: ListTile(
-                        dense: true,
-                        contentPadding: EdgeInsets.zero,
-                        leading: Icon(
-                          recipesUi.selectionMode
-                              ? Icons.close
-                              : Icons.checklist_outlined,
-                        ),
-                        title: Text(
-                          recipesUi.selectionMode
-                              ? 'Done selecting'
-                              : 'Select dishes',
-                        ),
-                      ),
-                    ),
-                  ],
+                child: IconButton(
+                  tooltip: recipesUi.selectionMode
+                      ? 'Done selecting'
+                      : 'Select dishes',
+                  visualDensity: VisualDensity.compact,
+                  onPressed: () => recipesUiNotifier.setSelectionMode(
+                    !recipesUi.selectionMode,
+                  ),
+                  icon: Icon(
+                    recipesUi.selectionMode
+                        ? Icons.close
+                        : Icons.checklist_outlined,
+                  ),
                 ),
               ),
             ),

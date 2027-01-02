@@ -10,35 +10,20 @@ import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
 import 'liquid_glass.dart';
 
-enum RecipeViewMode {
-  twoColumnGrid,
-  list;
-
-  RecipeViewMode get next =>
-      this == RecipeViewMode.twoColumnGrid
-          ? RecipeViewMode.list
-          : RecipeViewMode.twoColumnGrid;
-}
-
-/// Shared UI controls for the Recipes tab so the AppBar overflow menu
-/// can toggle view mode and multi-select without crowding the body.
+/// Shared UI state for the Recipes tab multi-select mode.
 class RecipesUiState {
   const RecipesUiState({
-    this.viewMode = RecipeViewMode.twoColumnGrid,
     this.selectionMode = false,
     this.selectedIds = const {},
   });
 
-  final RecipeViewMode viewMode;
   final bool selectionMode;
   final Set<String> selectedIds;
 
   RecipesUiState copyWith({
-    RecipeViewMode? viewMode,
     bool? selectionMode,
     Set<String>? selectedIds,
   }) => RecipesUiState(
-    viewMode: viewMode ?? this.viewMode,
     selectionMode: selectionMode ?? this.selectionMode,
     selectedIds: selectedIds ?? this.selectedIds,
   );
@@ -50,10 +35,6 @@ final recipesUiProvider =
 class RecipesUiNotifier extends Notifier<RecipesUiState> {
   @override
   RecipesUiState build() => const RecipesUiState();
-
-  void toggleViewMode() {
-    state = state.copyWith(viewMode: state.viewMode.next);
-  }
 
   void setSelectionMode(bool active) {
     state = state.copyWith(
@@ -270,57 +251,36 @@ class RecipesScreen extends ConsumerWidget {
             ),
           ),
 
-        // Dishes grid / list
+        // Dishes 2-column card grid
         Expanded(
           child: dishes.isEmpty
               ? const Center(
                   child: Text('No matching dishes. Tap + to record one!'),
                 )
-              : switch (ui.viewMode) {
-                  RecipeViewMode.twoColumnGrid => GridView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 2,
-                          crossAxisSpacing: 12,
-                          mainAxisSpacing: 12,
-                          mainAxisExtent: 232,
-                        ),
-                    itemCount: dishes.length,
-                    itemBuilder: (context, index) {
-                      final dish = dishes[index];
-                      return _DishGridCard(
-                        dish: dish,
-                        selectionMode: ui.selectionMode,
-                        isSelected: ui.selectedIds.contains(dish.id),
-                        onTap: () => ui.selectionMode
-                            ? uiNotifier.toggleSelected(dish.id)
-                            : _openDetail(context, dish.id),
-                        onLongPress: () => uiNotifier.toggleSelected(dish.id),
-                        onToggleFavorite: () =>
-                            notifier.toggleFavorite(dish.id),
-                      );
-                    },
-                  ),
-                  RecipeViewMode.list => ListView.builder(
-                    padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
-                    itemCount: dishes.length,
-                    itemBuilder: (context, index) {
-                      final dish = dishes[index];
-                      return _CompactDishTile(
-                        dish: dish,
-                        selectionMode: ui.selectionMode,
-                        isSelected: ui.selectedIds.contains(dish.id),
-                        onTap: () => ui.selectionMode
-                            ? uiNotifier.toggleSelected(dish.id)
-                            : _openDetail(context, dish.id),
-                        onLongPress: () => uiNotifier.toggleSelected(dish.id),
-                        onToggleFavorite: () =>
-                            notifier.toggleFavorite(dish.id),
-                      );
-                    },
-                  ),
-                },
+              : GridView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
+                  gridDelegate:
+                      const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        crossAxisSpacing: 12,
+                        mainAxisSpacing: 12,
+                        mainAxisExtent: 232,
+                      ),
+                  itemCount: dishes.length,
+                  itemBuilder: (context, index) {
+                    final dish = dishes[index];
+                    return _DishGridCard(
+                      dish: dish,
+                      selectionMode: ui.selectionMode,
+                      isSelected: ui.selectedIds.contains(dish.id),
+                      onTap: () => ui.selectionMode
+                          ? uiNotifier.toggleSelected(dish.id)
+                          : _openDetail(context, dish.id),
+                      onLongPress: () => uiNotifier.toggleSelected(dish.id),
+                      onToggleFavorite: () => notifier.toggleFavorite(dish.id),
+                    );
+                  },
+                ),
         ),
 
         // Floating glass batch action bar (multi-select)
@@ -925,73 +885,6 @@ class _DishGridCard extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _CompactDishTile extends StatelessWidget {
-  const _CompactDishTile({
-    required this.dish,
-    required this.onTap,
-    required this.onLongPress,
-    required this.onToggleFavorite,
-    this.selectionMode = false,
-    this.isSelected = false,
-  });
-
-  final Dish dish;
-  final VoidCallback onTap;
-  final VoidCallback onLongPress;
-  final VoidCallback onToggleFavorite;
-  final bool selectionMode;
-  final bool isSelected;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: const EdgeInsets.only(bottom: 10),
-      clipBehavior: Clip.antiAlias,
-      color: isSelected
-          ? theme.colorScheme.primaryContainer.withValues(alpha: 0.45)
-          : null,
-      child: ListTile(
-        onTap: onTap,
-        onLongPress: onLongPress,
-        contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-        leading: ClipRRect(
-          borderRadius: BorderRadius.circular(10),
-          child: SizedBox(
-            width: 64,
-            height: 64,
-            child: DishHeroMedia(dish: dish, compact: true),
-          ),
-        ),
-        title: Text(
-          dish.name,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        subtitle: Text(
-          [
-            dish.defaultCourse.label,
-            '${dish.servings} srv',
-            if (dish.totalMinutes != null) '${dish.totalMinutes} min',
-          ].join(' · '),
-        ),
-        trailing: selectionMode
-            ? Checkbox(
-                value: isSelected,
-                onChanged: (_) => onTap(),
-              )
-            : IconButton(
-                icon: Icon(
-                  dish.isFavorite ? Icons.favorite : Icons.favorite_border,
-                  color: dish.isFavorite ? theme.colorScheme.error : null,
-                ),
-                onPressed: onToggleFavorite,
-              ),
       ),
     );
   }
