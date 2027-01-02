@@ -141,12 +141,26 @@ class RecipesScreen extends ConsumerWidget {
                 child: Badge(
                   isLabelVisible: filter.activeCount > 0,
                   label: Text('${filter.activeCount}'),
-                  child: IconButton.filledTonal(
-                    tooltip: 'Filters & Sort',
-                    padding: EdgeInsets.zero,
-                    onPressed: () => _showAllFiltersSheet(context),
-                    icon: const Icon(Icons.tune, size: 20),
-                  ),
+                  child: filter.hasActiveFiltersOrSort
+                      ? IconButton.filled(
+                          tooltip: 'Filters & Sort',
+                          padding: EdgeInsets.zero,
+                          onPressed: () => _showAllFiltersSheet(context),
+                          icon: const Icon(Icons.tune, size: 20),
+                        )
+                      : GlassSurface(
+                          borderRadius: BorderRadius.circular(22),
+                          child: IconButton(
+                            tooltip: 'Filters & Sort',
+                            padding: EdgeInsets.zero,
+                            onPressed: () => _showAllFiltersSheet(context),
+                            icon: Icon(
+                              Icons.tune,
+                              size: 20,
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                          ),
+                        ),
                 ),
               ),
             ],
@@ -507,8 +521,11 @@ class _AllFiltersSheet extends ConsumerWidget {
                 Text('Filters & Sort', style: theme.textTheme.titleLarge),
                 const Spacer(),
                 TextButton(
-                  onPressed: filter.activeCount > 0
-                      ? notifier.clearFilters
+                  onPressed: filter.hasActiveFiltersOrSort
+                      ? () {
+                          notifier.clearFilters();
+                          notifier.updateFilter(sort: DishSort.recentlyAdded);
+                        }
                       : null,
                   child: const Text('Clear all'),
                 ),

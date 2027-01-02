@@ -32,6 +32,10 @@ class DishFilter {
   final Set<String> ingredientIds;
   final DishSort sort;
 
+  bool get hasNonDefaultSort => sort != DishSort.recentlyAdded;
+
+  bool get hasActiveFiltersOrSort => activeCount > 0 || hasNonDefaultSort;
+
   int get activeCount =>
       (favoritesOnly ? 1 : 0) +
       (maxTotalMinutes != null ? 1 : 0) +
