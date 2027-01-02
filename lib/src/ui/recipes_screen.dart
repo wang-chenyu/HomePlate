@@ -330,42 +330,45 @@ class RecipesScreen extends ConsumerWidget {
             child: Padding(
               padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
               child: GlassSurface(
-                borderRadius: BorderRadius.circular(28),
+                borderRadius: BorderRadius.circular(30),
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 10,
-                  vertical: 8,
+                  horizontal: 8,
+                  vertical: 6,
                 ),
                 child: Row(
                   children: [
                     Expanded(
-                      child: FilledButton.icon(
-                        onPressed: () => _showBatchScheduleSheet(
+                      child: _GlassActionItem(
+                        icon: Icons.calendar_today,
+                        label: 'Schedule',
+                        highlighted: true,
+                        onTap: () => _showBatchScheduleSheet(
                           context,
                           ui.selectedIds.toList(),
                           uiNotifier.clearSelection,
                         ),
-                        icon: const Icon(Icons.calendar_today, size: 16),
-                        label: const Text('Schedule'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: FilledButton.tonalIcon(
-                        onPressed: () => _showBatchEventSheet(
+                      child: _GlassActionItem(
+                        icon: Icons.celebration_outlined,
+                        label: 'Event',
+                        onTap: () => _showBatchEventSheet(
                           context,
                           state,
                           notifier,
                           ui.selectedIds.toList(),
                           uiNotifier.clearSelection,
                         ),
-                        icon: const Icon(Icons.celebration_outlined, size: 16),
-                        label: const Text('Event'),
                       ),
                     ),
-                    const SizedBox(width: 8),
+                    const SizedBox(width: 6),
                     Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () {
+                      child: _GlassActionItem(
+                        icon: Icons.playlist_add,
+                        label: 'To Cook',
+                        onTap: () {
                           final ids = ui.selectedIds.toList();
                           for (final id in ids) {
                             notifier.addToPlan(id);
@@ -381,8 +384,6 @@ class RecipesScreen extends ConsumerWidget {
                             ),
                           );
                         },
-                        icon: const Icon(Icons.playlist_add, size: 16),
-                        label: const Text('To Cook'),
                       ),
                     ),
                   ],
@@ -991,6 +992,61 @@ class _CompactDishTile extends StatelessWidget {
                 ),
                 onPressed: onToggleFavorite,
               ),
+      ),
+    );
+  }
+}
+
+class _GlassActionItem extends StatelessWidget {
+  const _GlassActionItem({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    this.highlighted = false,
+  });
+
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool highlighted;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final bg = highlighted
+        ? theme.colorScheme.primary
+        : theme.colorScheme.primary.withValues(alpha: isDark ? 0.16 : 0.10);
+    final fg = highlighted
+        ? theme.colorScheme.onPrimary
+        : theme.colorScheme.primary;
+
+    return Material(
+      color: bg,
+      borderRadius: BorderRadius.circular(24),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(24),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 6),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, size: 20, color: fg),
+              const SizedBox(height: 3),
+              Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: fg,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
