@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/search_index.dart';
@@ -10,20 +11,25 @@ import '../state/app_state.dart';
 import 'dish_detail_screen.dart';
 import 'liquid_glass.dart';
 
-/// Shared UI state for the Recipes tab multi-select mode.
+/// Shared UI state for the Recipes tab (selection mode + pinch-zoom columns).
 class RecipesUiState {
   const RecipesUiState({
+    this.columns = 2,
     this.selectionMode = false,
     this.selectedIds = const {},
   });
 
+  /// Grid density: 1 (large hero), 2 (default), 3 (compact), 4 (photo wall).
+  final int columns;
   final bool selectionMode;
   final Set<String> selectedIds;
 
   RecipesUiState copyWith({
+    int? columns,
     bool? selectionMode,
     Set<String>? selectedIds,
   }) => RecipesUiState(
+    columns: (columns ?? this.columns).clamp(1, 4),
     selectionMode: selectionMode ?? this.selectionMode,
     selectedIds: selectedIds ?? this.selectedIds,
   );
@@ -35,6 +41,14 @@ final recipesUiProvider =
 class RecipesUiNotifier extends Notifier<RecipesUiState> {
   @override
   RecipesUiState build() => const RecipesUiState();
+
+  void setColumns(int columns) {
+    final clamped = columns.clamp(1, 4);
+    if (clamped != state.columns) {
+      HapticFeedback.selectionClick();
+      state = state.copyWith(columns: clamped);
+    }
+  }
 
   void setSelectionMode(bool active) {
     state = state.copyWith(
@@ -66,11 +80,19 @@ class RecipesUiNotifier extends Notifier<RecipesUiState> {
   }
 }
 
-class RecipesScreen extends ConsumerWidget {
+class RecipesScreen extends ConsumerStatefulWidget {
   const RecipesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<RecipesScreen> createState() => _RecipesScreenState();
+}
+
+class _RecipesScreenState extends ConsumerState<RecipesScreen> {
+  int _activePointers = 0;
+  double _zoomAnchorScale = 1.0;
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(appStateProvider);
     final notifier = ref.read(appStateProvider.notifier);
     final ui = ref.watch(recipesUiProvider);
@@ -251,35 +273,60 @@ class RecipesScreen extends ConsumerWidget {
             ),
           ),
 
-        // Dishes 2-column card grid
+        // Dishes pinch-to-zoom grid (1, 2, 3, or 4 columns)
         Expanded(
           child: dishes.isEmpty
               ? const Center(
                   child: Text('No matching dishes. Tap + to record one!'),
                 )
-              : GridView.builder(
-                  padding: const EdgeInsets.fromLTRB(16, 2, 16, 110),
-                  gridDelegate:
-                      const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 12,
-                        mainAxisExtent: 232,
+              : Listener(
+                  onPointerDown: (_) => _activePointers++,
+                  onPointerUp: (_) =>
+                      _activePointers = (_activePointers - 1).clamp(0, 10),
+                  onPointerCancel: (_) =>
+                      _activePointers = (_activePointers - 1).clamp(0, 10),
+                  child: GestureDetector(
+                    onScaleStart: (_) => _zoomAnchorScale = 1.0,
+                    onScaleUpdate: (details) {
+                      if (_activePointers < 2) return;
+                      final ratio = details.scale / _zoomAnchorScale;
+                      // Pinch out (spread) -> fewer, bigger columns
+                      if (ratio > 1.28 && ui.columns > 1) {
+                        uiNotifier.setColumns(ui.columns - 1);
+                        _zoomAnchorScale = details.scale;
+                      }
+                      // Pinch in (squeeze) -> more, smaller columns
+                      else if (ratio < 0.78 && ui.columns < 4) {
+                        uiNotifier.setColumns(ui.columns + 1);
+                        _zoomAnchorScale = details.scale;
+                      }
+                    },
+                    child: GridView.builder(
+                      padding: EdgeInsets.fromLTRB(
+                        ui.columns >= 3 ? 12 : 16,
+                        2,
+                        ui.columns >= 3 ? 12 : 16,
+                        110,
                       ),
-                  itemCount: dishes.length,
-                  itemBuilder: (context, index) {
-                    final dish = dishes[index];
-                    return _DishGridCard(
-                      dish: dish,
-                      selectionMode: ui.selectionMode,
-                      isSelected: ui.selectedIds.contains(dish.id),
-                      onTap: () => ui.selectionMode
-                          ? uiNotifier.toggleSelected(dish.id)
-                          : _openDetail(context, dish.id),
-                      onLongPress: () => uiNotifier.toggleSelected(dish.id),
-                      onToggleFavorite: () => notifier.toggleFavorite(dish.id),
-                    );
-                  },
+                      gridDelegate: _gridDelegateForColumns(ui.columns),
+                      itemCount: dishes.length,
+                      itemBuilder: (context, index) {
+                        final dish = dishes[index];
+                        return _DishGridCard(
+                          dish: dish,
+                          columns: ui.columns,
+                          selectionMode: ui.selectionMode,
+                          isSelected: ui.selectedIds.contains(dish.id),
+                          onTap: () => ui.selectionMode
+                              ? uiNotifier.toggleSelected(dish.id)
+                              : _openDetail(context, dish.id),
+                          onLongPress: () => uiNotifier.toggleSelected(dish.id),
+                          onToggleFavorite: () =>
+                              notifier.toggleFavorite(dish.id),
+                        );
+                      },
+                    ),
+                  ),
                 ),
         ),
 
@@ -353,6 +400,40 @@ class RecipesScreen extends ConsumerWidget {
           ),
       ],
     );
+  }
+
+  SliverGridDelegateWithFixedCrossAxisCount _gridDelegateForColumns(
+    int columns,
+  ) {
+    switch (columns) {
+      case 1:
+        return const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 1,
+          mainAxisSpacing: 14,
+          mainAxisExtent: 316,
+        );
+      case 2:
+        return const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 2,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 12,
+          mainAxisExtent: 232,
+        );
+      case 3:
+        return const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 3,
+          crossAxisSpacing: 8,
+          mainAxisSpacing: 8,
+          mainAxisExtent: 152,
+        );
+      default:
+        return const SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: 4,
+          crossAxisSpacing: 6,
+          mainAxisSpacing: 6,
+          childAspectRatio: 1.0,
+        );
+    }
   }
 
   void _openDetail(BuildContext context, String dishId) {
@@ -747,6 +828,7 @@ class _BatchScheduleSheetState extends ConsumerState<_BatchScheduleSheet> {
 class _DishGridCard extends StatelessWidget {
   const _DishGridCard({
     required this.dish,
+    required this.columns,
     required this.onTap,
     required this.onLongPress,
     required this.onToggleFavorite,
@@ -755,6 +837,7 @@ class _DishGridCard extends StatelessWidget {
   });
 
   final Dish dish;
+  final int columns;
   final VoidCallback onTap;
   final VoidCallback onLongPress;
   final VoidCallback onToggleFavorite;
@@ -764,12 +847,16 @@ class _DishGridCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final isPhotoWall = columns >= 4;
+    final isCompact = columns == 3;
+    final isHero = columns == 1;
+    final radius = isPhotoWall ? 12.0 : (isCompact ? 14.0 : 20.0);
 
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(radius),
         side: isSelected
             ? BorderSide(color: theme.colorScheme.primary, width: 2.5)
             : BorderSide(
@@ -781,110 +868,193 @@ class _DishGridCard extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            SizedBox(
-              height: 136,
-              width: double.infinity,
-              child: Stack(
+        child: isPhotoWall
+            // 4-column photo wall: pure image tiles with optional check badge
+            ? Stack(
                 fit: StackFit.expand,
                 children: [
                   DishHeroMedia(dish: dish, compact: true),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x18000000),
-                          Color(0x00000000),
-                          Color(0x55000000),
-                        ],
-                        stops: [0.0, 0.55, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: 6,
-                    right: 6,
-                    child: selectionMode
-                        ? CircleAvatar(
-                            radius: 14,
-                            backgroundColor: isSelected
-                                ? theme.colorScheme.primary
-                                : Colors.black.withValues(alpha: 0.45),
-                            child: Icon(
-                              isSelected ? Icons.check : Icons.circle_outlined,
-                              size: 16,
-                              color: Colors.white,
-                            ),
-                          )
-                        : Material(
-                            color: Colors.black.withValues(alpha: 0.35),
-                            shape: const CircleBorder(),
-                            child: InkWell(
-                              customBorder: const CircleBorder(),
-                              onTap: onToggleFavorite,
-                              child: Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: Icon(
-                                  dish.isFavorite
-                                      ? Icons.favorite
-                                      : Icons.favorite_border,
-                                  size: 18,
-                                  color: dish.isFavorite
-                                      ? const Color(0xFFFF6B6B)
-                                      : Colors.white,
-                                ),
-                              ),
-                            ),
-                          ),
-                  ),
-                  if (dish.totalMinutes != null)
+                  if (selectionMode)
                     Positioned(
-                      bottom: 8,
-                      left: 8,
-                      child: _OverlayPill(
-                        icon: Icons.schedule,
-                        label: '${dish.totalMinutes}m',
+                      top: 4,
+                      right: 4,
+                      child: CircleAvatar(
+                        radius: 11,
+                        backgroundColor: isSelected
+                            ? theme.colorScheme.primary
+                            : Colors.black.withValues(alpha: 0.45),
+                        child: Icon(
+                          isSelected ? Icons.check : Icons.circle_outlined,
+                          size: 13,
+                          color: Colors.white,
+                        ),
                       ),
                     ),
                 ],
-              ),
-            ),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(10, 8, 10, 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      dish.name,
-                      style: theme.textTheme.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w600,
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: isHero ? 7 : (isCompact ? 7 : 6),
+                    child: SizedBox(
+                      width: double.infinity,
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          DishHeroMedia(dish: dish, compact: !isHero),
+                          const DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Color(0x18000000),
+                                  Color(0x00000000),
+                                  Color(0x55000000),
+                                ],
+                                stops: [0.0, 0.55, 1.0],
+                              ),
+                            ),
+                          ),
+                          if (isHero)
+                            Positioned(
+                              top: 12,
+                              left: 12,
+                              child: _OverlayPill(
+                                label: dish.defaultCourse.label,
+                              ),
+                            ),
+                          if (!isCompact)
+                            Positioned(
+                              top: isHero ? 8 : 6,
+                              right: isHero ? 8 : 6,
+                              child: selectionMode
+                                  ? CircleAvatar(
+                                      radius: 14,
+                                      backgroundColor: isSelected
+                                          ? theme.colorScheme.primary
+                                          : Colors.black.withValues(alpha: 0.45),
+                                      child: Icon(
+                                        isSelected
+                                            ? Icons.check
+                                            : Icons.circle_outlined,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
+                                    )
+                                  : Material(
+                                      color: Colors.black.withValues(
+                                        alpha: 0.35,
+                                      ),
+                                      shape: const CircleBorder(),
+                                      child: InkWell(
+                                        customBorder: const CircleBorder(),
+                                        onTap: onToggleFavorite,
+                                        child: Padding(
+                                          padding: const EdgeInsets.all(6),
+                                          child: Icon(
+                                            dish.isFavorite
+                                                ? Icons.favorite
+                                                : Icons.favorite_border,
+                                            size: 18,
+                                            color: dish.isFavorite
+                                                ? const Color(0xFFFF6B6B)
+                                                : Colors.white,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                            ),
+                          if (isCompact && selectionMode)
+                            Positioned(
+                              top: 4,
+                              right: 4,
+                              child: CircleAvatar(
+                                radius: 11,
+                                backgroundColor: isSelected
+                                    ? theme.colorScheme.primary
+                                    : Colors.black.withValues(alpha: 0.45),
+                                child: Icon(
+                                  isSelected
+                                      ? Icons.check
+                                      : Icons.circle_outlined,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                              ),
+                            ),
+                          if (!isCompact && dish.totalMinutes != null)
+                            Positioned(
+                              bottom: isHero ? 10 : 8,
+                              left: isHero ? 12 : 8,
+                              child: _OverlayPill(
+                                icon: Icons.schedule,
+                                label: '${dish.totalMinutes}m',
+                              ),
+                            ),
+                        ],
                       ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
                     ),
-                    Text(
-                      [
-                        dish.defaultCourse.label,
-                        '${dish.servings} srv',
-                      ].join(' · '),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
+                  ),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      isHero ? 14 : (isCompact ? 6 : 10),
+                      isHero ? 10 : (isCompact ? 6 : 8),
+                      isHero ? 14 : (isCompact ? 6 : 10),
+                      isHero ? 12 : (isCompact ? 6 : 8),
                     ),
-                  ],
-                ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          dish.name,
+                          style: (isHero
+                                  ? theme.textTheme.titleMedium
+                                  : isCompact
+                                      ? theme.textTheme.labelMedium
+                                      : theme.textTheme.titleSmall)
+                              ?.copyWith(fontWeight: FontWeight.w600),
+                          maxLines: isCompact ? 1 : 2,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        if (!isCompact) ...[
+                          const SizedBox(height: 3),
+                          Text(
+                            [
+                              if (!isHero) dish.defaultCourse.label,
+                              '${dish.servings} srv',
+                              if (isHero && dish.ingredients.isNotEmpty)
+                                '${dish.ingredients.length} ingredients',
+                            ].join(' · '),
+                            style: theme.textTheme.bodySmall?.copyWith(
+                              color: theme.colorScheme.onSurfaceVariant,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                        if (isHero && dish.tags.isNotEmpty) ...[
+                          const SizedBox(height: 6),
+                          Wrap(
+                            spacing: 6,
+                            children: [
+                              for (final tag in dish.tags.take(3))
+                                Text(
+                                  '#$tag',
+                                  style: theme.textTheme.labelSmall?.copyWith(
+                                    color: theme.colorScheme.primary,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ),
-          ],
-        ),
       ),
     );
   }
